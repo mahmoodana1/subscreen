@@ -328,7 +328,14 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .app[data-page="buddy"]{grid-template-rows:0 minmax(0,1fr) 0;padding:0}
 .app[data-page="buddy"] .top,.app[data-page="buddy"] .dock{opacity:0;pointer-events:none;overflow:hidden;min-height:0;padding:0}
 #p-buddy{padding:0}
-#buddy{display:block;width:100%;height:100%;touch-action:none;transition:opacity 8s ease}
+#p-buddy .fit{position:relative}
+#buddy,#buddyGL{display:block;position:absolute;inset:0;width:100%;height:100%;transition:opacity .38s ease}
+#buddy{touch-action:none;z-index:1}
+#buddyGL{pointer-events:none;z-index:0}
+.bpick{position:absolute;left:50%;bottom:14px;z-index:2;display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(10px);transform:translate(-50%,10px);opacity:0;pointer-events:none;transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
+.bpick.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.bpick button{font:500 11px var(--f-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:7px 14px;border-radius:999px;transition:color .3s,background .3s}
+.bpick button.on{color:#fff;background:rgba(255,255,255,.09)}
 
 /* ---------- dock ---------- */
 .dock{display:flex;justify-content:center;gap:clamp(14px,4vw,34px);padding-top:8px;font-size:12px}
@@ -571,7 +578,9 @@ body:has(.app.alerting) #fauna{opacity:.4}
 
       <!-- BUDDY -->
       <section class="page" id="p-buddy" aria-label="Desk buddy"><div class="fit">
-        <canvas id="buddy" aria-label="Desk buddy: tap, stroke, pick up and throw it, or hold a finger on it to breathe together"></canvas>
+        <canvas id="buddyGL" aria-hidden="true"></canvas>
+        <canvas id="buddy" aria-label="Desk buddy: it tells the time every minute; tap it, drag it, double-tap it, or hold a finger on it to breathe together"></canvas>
+        <div class="bpick" id="bpick" role="group" aria-label="Choose a buddy"><button type="button" data-k="ember">Ember</button><button type="button" data-k="mercury">Mercury</button><button type="button" data-k="swarm">Swarm</button><button type="button" data-k="fox">Fox</button></div>
       </div></section>
 
     </div>
@@ -1711,7 +1720,8 @@ $('#gSoon').addEventListener('click', () => {
 
 /* ----- the reminder bubble: it grows out of the top edge ----- */
 function showNote(it, items, now, sk) {
-  if (PAGES[pageIndex] !== 'home') go(0);                          // it floats over the clock
+  if (PAGES[pageIndex] === 'buddy') buddy.remind(it, now);       // the buddy shows it itself; the note waits on Home
+  else if (PAGES[pageIndex] !== 'home') go(0);                     // it floats over the clock
   const n = document.createElement('div');
   n.className = 'note'; n.dataset.key = itemKey(it); n.dataset.sk = sk;
   n.innerHTML = `<i class="bub"></i><div class="nb">
@@ -3869,716 +3879,772 @@ $('#p-home').addEventListener('pointerup', e => {
   if (Date.now() - d.t < 450 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) fauna.feed(e.clientX, e.clientY);
 });
 
-/* ================= desk buddy: a small creature with the whole screen to itself ================= */
-// Its own little world, not tied to the dashboard: a dark-glass jelly with glowing eyes on a hairline desk,
-// a plant, a glass of water, a ball, and now and then a firefly. It is soft-bodied: it crouches before it hops,
-// its top lags behind when it moves and wobbles when it lands, and its face eases between moods.
-// Tap it to boop it (twice for a flip), stroke it and it purrs hearts (too long and it gets shy), pick it up
-// and throw it (it spins, gets dizzy, and sulks if you keep doing it), hold a finger still on it and it
-// breathes with you (in 4, hold 4, out 6). Tap the glass and it has a drink, tap the plant and it waters it
-// (a leaf an hour at most, a flower at ten), throw the ball and it plays. Left alone it wanders, hums, chases
-// the firefly, sighs, kicks its ball about, gets sleepy and in the end falls asleep.
+/* ================= desk buddy: four creatures that tell the time ================= */
+// The last page gives the whole screen to a companion. Pick one in the pill at the bottom (it shows when you arrive,
+// and again with a tap near the bottom edge): Ember, a little flame spirit; Mercury, a drop of liquid chrome; Swarm,
+// a cloud of fireflies with two bright eyes; Fox, an origami fox. Every minute it tells the time by turning into it:
+// sparks, liquid, fireflies or paper triangles fly up and form the digits, hold, and come home. After the time it
+// shows the most pressing task the same way (every few minutes), and a task reminder that fires while you're on
+// this page comes to it instead of pulling you back to the clock. Touch: tap it, drag it about and fling it, hold a
+// finger still on it to breathe together (in 4, hold 4, out 6), tap empty space and it goes there, double-tap it
+// for a trick, double-tap empty space for the time. Left alone for a while it settles down to rest.
 const buddy = (() => {
-  const cv = $('#buddy'), x = cv.getContext('2d'), TAU = Math.PI * 2;
-  const B = { bond: 0, leaves: 3, watered: 0, seen: 0, ...loadJSON('ss-buddy', {}) };
-  B.leaves = Math.max(3, B.leaves);
-  const save = () => saveJSON('ss-buddy', B);
-  let W = 0, H = 0, D = 1, R = 40, desk = 0, acc = '#94e2d5', accAt = -9, T = 0, shown = false, font = 'sans-serif';
-  const F = { open: 1, happy: 0, smile: .35, mouth: 0, blush: .16, squint: 0, wide: 0, dizzy: 0, cross: 0 };   // the face, eased toward each mood
-  const b = { x: null, y: 0, vx: 0, vy: 0, s: 1, sv: 0, lean: 0, lv: 0, ang: 0, av: 0, crouch: 0, fk: 0, lx: 0, ly: 0, tlx: 0, tly: 0,
-    lookAt: 0, blinkT: -1, blinkAt: 2, la: .9, ra: -.9, held: false, lav: 0, rav: 0, hand: null, walkTo: null, prep: null, nextIdea: 4, happy: 0, joy: 0, dizzy: 0,
-    grumpy: 0, shy: 0, wave: 0, rub: 0, sigh: 0, hum: 0, yawn: 0, task: null, sleep: false, sleepy: false, touched: 0, breath: null,
-    say: '', sayAt: 0, sayUntil: 0, sayN: 0, kick: 0, petPath: 0, petTime: 0, zAt: 0, throws: [], curious: 0, cx: 0, w: 0, h: 0, face: 1 };
-  const ball = { x: null, y: 0, vx: 0, vy: 0, rot: 0, held: false, played: -99 };
-  const glass = { level: .85, lift: 0, tilt: 0, tv: 0, hit: false };
-  const plant = { w: 0, wv: 0, grow: -9 };
-  const fly = { on: false, x: 0, y: 0, vx: 0, vy: 0, next: 20, until: 0, sit: 0, sitUntil: 0, seed: 0, perch: false };
-  const fx = [], motes = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random(), p: rand(0, TAU), s: rand(.4, 1) }));
-  let ptr = null, lastTap = -9;
-  const drift = { x: 0, y: 0 };   // the slow anti-burn-in drift of the whole scene
-
-  const rgba = (hex, a) => { const h = hex.replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, c => c + c) : h, 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
-  const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-  const back = k => { const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };   // overshoots a little, then settles
-  const spow = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+  const cv = $('#buddy'), x = cv.getContext('2d'), gcv = $('#buddyGL'), picker = $('#bpick');
+  const TAU = Math.PI * 2, KINDS = ['ember', 'mercury', 'swarm', 'fox'];
+  let kind = KINDS.includes(store.get('ss-buddy-kind')) ? store.get('ss-buddy-kind') : 'ember';
+  let W = 0, H = 0, D = 1, U = 40, T = 0, shown = false, touched = 0, rest = 0, acc = '#94e2d5', breath = null, bk = 0;
+  const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
+  const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  const sstep = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const lerp = (a, b, k) => a + (b - a) * k;
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  const plantX = () => W * .14, glassX = () => W * .86, br = () => R * .3;
-  const onGround = () => b.y === 0 && b.vy === 0;
-  const busy = () => b.held || b.breath || b.task || b.sleep;
+  const ek = (k, dt) => 1 - Math.exp(-k * dt);   // frame-rate independent easing
+  const rgbOf = hex => { const h = (hex || '#94e2d5').replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, c => c + c) : h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const bez = (a, c, b, k) => (1 - k) * (1 - k) * a + 2 * (1 - k) * k * c + k * k * b;
+  const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); };
 
-  /* ---------- sound: tiny blips, and a babble while it talks ---------- */
-  function blip(f0, f1, dur = .12, vol = .045, type = 'sine') {
-    if (quietNow() || b.sleep) return;
+  /* ---------- sound: soft and rare ---------- */
+  function blip(f0, f1, dur = .12, vol = .03, type = 'sine') {
+    if (quietNow()) return;
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
       const t0 = actx.currentTime + .01, o = actx.createOscillator(), g = actx.createGain();
       o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur + .08);
-      o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur + .1);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .012); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur + .1);
+      o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur + .12);
     } catch {}
   }
-  function say(text, secs = 2.6) { b.say = text; b.sayAt = T; b.sayUntil = T + secs + text.length / 26; b.sayN = 0; }
-  const muse = (text, secs) => { if (T - b.sayAt > 6) say(text, secs); };   // unprompted talk: at most a line every 6 s
-  const maybe = (p, text, secs) => { if (Math.random() < p) say(text, secs); };
-  function emit(kind, px, py, n = 1, spread = 1) {
-    for (let i = 0; i < n; i++) fx.push({ kind, x: px + rand(-R, R) * .3 * spread, y: py + rand(-R, R) * .15 * spread,
-      vx: rand(-R, R) * (kind === 'spark' ? 2.4 : kind === 'splash' ? .8 : .5), vy: kind === 'drop' ? R * rand(.5, 1.5) : -R * rand(.8, 1.6) * (kind === 'spark' ? 1.6 : kind === 'splash' ? .6 : 1),
-      age: 0, life: kind === 'z' ? 2.6 : kind === 'drop' ? 1.5 : kind === 'spark' ? .7 : kind === 'splash' ? .3 : kind === 'note' ? 2.2 : 1.8, sz: rand(.8, 1.2) });
-  }
-  const head = () => ({ x: b.x, y: desk - b.y - b.h });
-  const happy = (secs = 1.2) => { b.happy = Math.max(b.happy, T + secs); };
-  const joy = (secs = 1.4) => { b.joy = Math.max(b.joy, T + secs); };
-  function wake() {
-    b.touched = T; b.sleepy = false;
-    if (!b.sleep) return;
-    b.sleep = false; b.rub = T + 1.3; b.yawn = T + 1.2; b.sv += 2; say('…hm?', 1.4); blip(300, 520, .25, .03);
-  }
-  function hop(vx, vy) { if (!b.prep && onGround()) b.prep = { at: T + .11, vx, vy }; }   // a crouch first, then up
 
-  /* ---------- physics, in small fixed steps so it's the same at 30 or 120 fps ---------- */
-  function step(o, h, ballish) {
-    const G = R * 22, rad = ballish ? br() : b.w / 2;
-    o.vy -= G * h; o.x += o.vx * h; o.y += o.vy * h;
-    let hit = 0;
-    if (o.y <= 0) {
-      hit = -o.vy; o.y = 0;
-      if (hit > R * (ballish ? 1.5 : 7)) { o.vy = hit * (ballish ? .58 : .3); o.vx *= ballish ? .9 : .7; }
-      else { o.vy = 0; if (!ballish) o.vx = 0; }
-    }
-    if (ballish && o.y === 0 && o.vy === 0) o.vx *= Math.pow(.4, h);
-    const top = desk - (ballish ? rad * 2 : b.h) - 4 * D;
-    if (o.y > top) { o.y = top; o.vy = -Math.abs(o.vy) * .3; }
-    if (o.x < rad || o.x > W - rad) {
-      const side = o.x < rad ? -1 : 1, v = Math.abs(o.vx);
-      o.x = side < 0 ? rad : W - rad; o.vx = -side * v * .55;
-      if (!ballish) { b.lv += side * .8; b.sv -= v / R * .08; if (v > R * 14 && b.throws.some(t => T - t < 4)) bonk(o.x + side * rad, desk - o.y - b.h / 2); }
-    }
-    if (ballish) o.rot += o.vx * h / rad;
-    return hit;
+  /* ---------- glow sprites, drawn once, stamped with additive blending ---------- */
+  const sprites = {};
+  function glow(key, r, g, b, core = .22) {
+    if (sprites[key]) return sprites[key];
+    const c = document.createElement('canvas'), S = 64; c.width = c.height = S;
+    const q = c.getContext('2d'), gr = q.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(core, `rgba(${r},${g},${b},.5)`); gr.addColorStop(.6, `rgba(${r},${g},${b},.12)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    q.fillStyle = gr; q.fillRect(0, 0, S, S);
+    return sprites[key] = c;
   }
-  function land(hit, vx0) {
-    if (b.flip) { b.av = 0; b.ang = 0; b.vy = 0; b.y = 0; b.sv -= 3; }   // a flip sticks its landing
-    b.av *= .2; b.sv -= Math.min(7, hit / R * .26); b.lv += vx0 / (R * 3); b.flip = false;
-    b.ang = Math.atan2(Math.sin(b.ang), Math.cos(b.ang));
-    if (Math.abs(b.x - plantX()) < b.w * .6 + R * .3) plant.wv += (b.x < plantX() ? 1 : -1) * 4;
-    if (hit > R * 9 && b.throws.some(t => T - t < 4)) bonk(b.x, desk);
-    else if (hit > R * 6) blip(200, 120, .08, .03, 'triangle');
-  }
-  function bonk(px, py) {   // a hard landing or a wall: dizzy, then cross (properly cross if you keep doing it)
-    if (T < b.dizzy) return;
-    const rough = b.throws.filter(t => T - t < 30).length >= 3;
-    b.dizzy = T + 2.2; b.grumpy = T + 2.2 + (rough ? 6 : 2.5); b.flip = false;
-    say(rough ? 'rude.' : pick(['whoa…', 'oof', 'my head…']), 2);
-    blip(300, 120, .3, .05, 'triangle'); emit('spark', px, py, 6, 2);
-  }
-  function physics(h) {
-    if (!b.held) {
-      const vx0 = b.vx, wasUp = b.y > 0 || b.vy > 0, hit = step(b, h, false);
-      if (wasUp && hit > R * 1.5) land(hit, vx0);
-      if (b.y > 0) { b.ang += b.av * h; if (!b.flip) b.av *= Math.pow(.7, h); }
-    }
-    if (!ball.held) {
-      const hit = step(ball, h, true);
-      if (hit > R * 3) blip(160 + Math.min(200, hit / R * 8), 90, .05, Math.min(.04, hit / R * .002), 'triangle');
-      const touching = Math.abs(ball.x - glassX()) < R * .45 && ball.y < R * .5;   // a knock sets the glass rocking
-      if (touching && !glass.hit) { glass.tv += clamp(ball.vx / (R * 2), -4, 4); ball.vx *= -.4; }
-      glass.hit = touching;
-      if (Math.abs(ball.x - plantX()) < R * .4 && ball.y < R * .5 && Math.abs(ball.vx) > R) plant.wv += Math.sign(ball.vx) * 2;
-    }
-    const dx = ball.x - b.x, minD = b.w / 2 + br() * .8;   // the ball can't pass through it
-    if (!ball.held && !b.held && Math.abs(dx) < minD && ball.y < b.h * .55) {
-      const sd = Math.sign(dx || 1), nx = clamp(b.x + sd * minD, br(), W - br());
-      ball.x = nx; b.x = clamp(nx - sd * minD, b.w / 2, W - b.w / 2);   // against a wall it's the buddy that gives way
-      ball.vx = sd * Math.max(Math.abs(ball.vx), R * 1.5);
-    }
-    // springs: squash/stretch, the jelly lean (the top lags behind), and settling upright
-    const stretch = b.held ? .14 : b.y > 0 ? clamp(Math.abs(b.vy) / (R * 40), 0, .16) : 0;
-    const sT = 1 - .2 * b.crouch + stretch + (b.yawn > T ? .08 : 0) - (b.sigh > T ? .07 : 0) - (b.sleep ? .05 : 0);
-    b.sv += ((sT - b.s) * 300 - b.sv * 11) * h; b.s = clamp(b.s + b.sv * h, .6, 1.45);
-    const lT = clamp(-b.vx / (R * 16), -.4, .4) + (T < b.curious ? clamp((b.cx - b.x) / W, -.5, .5) * .35 : 0) + Math.sin(T * .8) * .02;
-    b.lv += ((lT - b.lean) * 170 - b.lv * 7) * h; b.lean = clamp(b.lean + b.lv * h, -.5, .5);
-    if (b.y === 0 || b.held) { b.av += (-b.ang * 150 - b.av * 10) * h; b.ang += b.av * h; }
-    plant.wv += (-plant.w * 60 - plant.wv * 3) * h; plant.w += plant.wv * h;
-    glass.tv += (-glass.tilt * 90 - glass.tv * 6) * h; glass.tilt = clamp(glass.tilt + glass.tv * h, -.35, .35);
+  function stamp(spr, px, py, rad, a, sy = 1) { if (a <= .004 || rad <= 0) return; x.globalAlpha = Math.min(1, a); x.drawImage(spr, px - rad, py - rad * sy, rad * 2, rad * 2 * sy); }
+
+  /* ---------- words as points: the text is drawn off-screen and its strokes sampled on an even grid ---------- */
+  const tcv = document.createElement('canvas'), tcx = tcv.getContext('2d', { willReadFrequently: true });
+  function textPoints(text, n, cx, cy, maxW, size, weight = 500) {
+    tcx.font = `${weight} ${size}px ${FONT}`;
+    let w = tcx.measureText(text).width;
+    if (w > maxW) { size *= maxW / w; w = maxW; }
+    const pw = Math.ceil(w + size * .3), ph = Math.ceil(size * 1.15);
+    tcv.width = pw; tcv.height = ph;
+    tcx.font = `${weight} ${size}px ${FONT}`; tcx.fillStyle = '#fff'; tcx.textBaseline = 'middle'; tcx.textAlign = 'center';
+    tcx.fillText(text, pw / 2, ph / 2);
+    const data = tcx.getImageData(0, 0, pw, ph).data;
+    let filled = 0;
+    for (let i = 3; i < data.length; i += 16) if (data[i] > 128) filled++;
+    const step = Math.max(1, Math.sqrt(filled * 4 / n) * .92);
+    let pts = [];
+    for (let yy = step / 2; yy < ph; yy += step) for (let xx = step / 2; xx < pw; xx += step)
+      if (data[(Math.floor(yy) * pw + Math.floor(xx)) * 4 + 3] > 128) pts.push({ x: cx - pw / 2 + xx, y: cy - ph / 2 + yy });
+    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+    pts = pts.slice(0, n);
+    const m = pts.length;
+    for (let i = 0; m && pts.length < n; i++) pts.push({ x: pts[i % m].x + rand(-1, 1) * step * .3, y: pts[i % m].y + rand(-1, 1) * step * .3 });
+    if (!m) for (let i = 0; i < n; i++) pts.push({ x: cx, y: cy });
+    const x0 = cx - w / 2;
+    pts.forEach(p => { p.dl = clamp((p.x - x0) / Math.max(1, w), 0, 1) * .5 + Math.random() * .08; });   // left to right, a little ragged
+    return { pts, step, w, size };
   }
 
-  /* ---------- breathing together ---------- */
-  function breathK() {
-    if (!b.breath) return 0;
-    const p = (T - b.breath.start) % 14;
-    return p < 4 ? ease(p / 4) : p < 8 ? 1 : 1 - ease((p - 8) / 6);
+  /* ---------- shows: the time each minute, and tasks ---------- */
+  const SHOW_IN = 1.6, SHOW_OUT = 1.5;
+  let show = null, gapUntil = 0, lastMin = -1, taskAt = -1e9;
+  const queue = [];
+  function layout(s) {
+    if (s.kind === 'time') { s.cy = H * .38; s.size = Math.min(H * .46, W * .3); s.maxW = W * .8; }
+    else { s.cy = H * .34; s.size = Math.min(H * .15, W * .075); s.maxW = W * .82; }
   }
-  const breathWord = () => { const p = (T - b.breath.start) % 14; return p < 4 ? 'breathe in' : p < 8 ? 'hold' : 'and out'; };
-
-  /* ---------- its mind ---------- */
-  function think(dt) {
-    const hour = new Date().getHours(), night = hour >= 23 || hour < 6, lonely = T - b.touched, playing = T - ball.played < 25;
-    // sleepy, then asleep, when nobody has touched it in a while (sooner late at night)
-    if (!busy() && !playing && !fly.on && onGround()) {
-      if (!b.sleepy && lonely > (night ? 50 : 150)) { b.sleepy = true; b.yawn = T + 1.6; say('*yawn*', 1.4); }
-      if (lonely > (night ? 90 : 230)) { b.sleep = true; b.sleepy = false; b.walkTo = null; b.sleptAt = T; b.napEnd = T + rand(360, 900); muse('zz…', 1.6); }
-    }
-    if (b.sleep) {
-      if (!night && T > b.napEnd) {   // by day it only naps: wakes by itself, stretches, potters, then gets sleepy again
-        b.sleep = false; b.yawn = T + 1.6; b.rub = T + 1; b.touched = T - 150 + rand(120, 300); b.nextIdea = T + 2.5; return;
-      }
-      if (T > b.zAt) { b.zAt = T + 1.6; const h = head(); emit('z', h.x + b.w * .3, h.y, 1, .2); }
-      if (Math.random() < dt * .005) muse(pick(['mm…', '…ball…', 'zz']), 1.6);
-      return;
-    }
-    if (b.held || b.breath || !onGround() || b.prep || T < b.dizzy) return;
-
-    if (b.task) {   // go over to the glass or the plant, then do the thing
-      const k = b.task, side = k.kind === 'drink' ? -1 : 1, tx = clamp(k.x + side * (b.w * .5 + R * .45), b.w / 2, W - b.w / 2);
-      if (!k.until) {
-        if (Math.abs(tx - b.x) > R * .25) b.walkTo = tx;
-        else { b.walkTo = null; b.face = -side; k.until = T + (k.kind === 'sniff' ? 1.4 : 2.6); k.start = T; if (k.kind === 'sniff') b.lv -= side * 2; }
-      } else {
-        if (k.kind === 'water' && T - k.start > .5 && Math.random() < dt * 16) emit('drop', k.x + R * .15 + rand(-R, R) * .12, desk - b.h * 1.05, 1, .15);
-        if (k.kind === 'drink' && T - k.start > .6 && T - k.start < 2 && Math.random() < dt * 3) { blip(220, 160, .07, .025, 'triangle'); b.sv -= .6; }   // glug
-      }
-      if (k.until && T > k.until) { b.task = null; k.done(); }
-      return walk();
-    }
-    if (fly.on) {   // the firefly: watch it, follow it, jump at it; hold very still if it lands on you
-      if (fly.perch || T > fly.sit) { b.walkTo = null; b.tlx = clamp((fly.x - b.x) / (W * .25), -.4, .4); b.tly = -1; b.lookAt = T + .2; b.curious = T + .3; b.cx = b.x; return; }
-      b.tlx = clamp((fly.x - b.x) / (W * .25), -1, 1); b.tly = clamp((fly.y - (desk - b.h * .6)) / (H * .3), -1, 1); b.lookAt = T + .3;
-      if (Math.abs(fly.x - b.x) > R * .6) b.walkTo = clamp(fly.x, b.w / 2, W - b.w / 2);
-      if (Math.abs(fly.x - b.x) < R * 1.2 && fly.y > desk - b.h - R * 2.6 && T > b.kick) { b.kick = T + 2; b.walkTo = null; hop((fly.x - b.x) * 2, R * 6.4); }
-      return walk();
-    }
-    if (playing) {   // chase the ball, push it along, head it when it comes down
-      const dx = ball.x - b.x, reach = b.w / 2 + br();
-      if (ball.y > b.h * .5 && ball.vy < 0 && Math.abs(dx) < b.w * .45 && ball.y - b.h < br() * 1.3) {
-        ball.vy = Math.abs(ball.vy) * .6 + R * 5; ball.vx += dx * 3; b.sv -= 2; happy(); blip(380, 760, .1, .04);
-      } else if ((ball.x < b.w * .5 + br() * 2 || ball.x > W - b.w * .5 - br() * 2) && Math.abs(dx) < reach * 1.2 && ball.y < br() && T > b.kick) {
-        const dir = Math.sign(W / 2 - ball.x);   // stuck in a corner: scoop it back over its head
-        ball.vx = dir * R * rand(3, 5); ball.vy = R * rand(8, 10); b.kick = T + 1; b.sv -= 2; b.face = -dir; happy(.8); blip(300, 700, .12, .035, 'triangle');
-      } else if (Math.abs(dx) < reach * 1.05 && ball.y < br() && T > b.kick) {
-        const dir = Math.sign(dx) || b.face;
-        ball.vx = dir * R * rand(4, 9); ball.vy = R * rand(3, 8); b.kick = T + .9; b.face = dir; b.lv -= dir * 1.5; b.sv -= 1.2; happy(.8);
-        blip(260, 520, .08, .04, 'triangle'); if (Math.random() < .12) muse(pick(['hup!', 'yah!', 'mine!']), .8);
-      } else if (Math.abs(dx) > reach * .9) b.walkTo = ball.x - Math.sign(dx) * reach * .95;
-      return walk();
-    }
-    if (T > b.nextIdea && !reduce) {   // idle: wander, look about, hop, wiggle, hum; bored after a while
-      b.nextIdea = T + rand(3.5, 9);
-      const r = Math.random(), bored = lonely > 70;
-      if (b.sleepy) { if (r < .5) b.yawn = T + 1.6; else b.tly = .4; }
-      else if (bored && r < .22) { b.sigh = T + 2; muse(pick(['hmm…', '*sigh*']), 1.4); }
-      else if (bored && r < .4) { ball.played = T - 17; muse('ball time', 1.2); }
-      else if (r < .42) b.walkTo = clamp(b.x + rand(-1, 1) * W * .35, W * .24, W * .76);
-      else if (r < .62) { b.tlx = rand(-1, 1); b.tly = rand(-.7, .3); b.lookAt = T + rand(1, 2.5); }
-      else if (r < .72) hop(0, R * 3.4);
-      else if (r < .82) { b.sv -= 2.6; b.lv += rand(-1, 1) * 2; }
-      else if (r < .9) { b.hum = T + 2.6; const h = head(); emit('note', h.x + b.face * b.w * .35, h.y + b.h * .3, 1, .2); setTimeout(() => emit('note', b.x + b.face * b.w * .4, desk - b.y - b.h * .8, 1, .2), 700); }
-      else if (glass.level > .3 && r < .95) drink(true);           // errands of its own
-      else b.task = { kind: 'sniff', x: plantX(), done() { plant.wv += 2.5; happy(.8); muse(pick(['mm, leafy', 'growing…']), 1.4); } };
-    }
-    walk();
+  function present(s, first) {
+    if (show && show.text === s.text) return;
+    if (queue.some(q => q.text === s.text)) return;
+    first ? queue.unshift(s) : queue.push(s);
   }
-  function walk() {   // it gets about by hopping
-    if (b.walkTo === null || b.prep) return;
-    const dx = b.walkTo - b.x;
-    if (Math.abs(dx) < R * .25) { b.walkTo = null; return; }
-    b.face = Math.sign(dx);
-    const vx = b.face * Math.min(R * 3.4, Math.abs(dx) * 2.8), span = Math.abs(vx) * .45 + b.w * .5;
-    const over = [plantX(), glassX()].some(px => (px - b.x) * b.face > 0 && Math.abs(px - b.x) < span && !(b.task && b.task.x === px && Math.abs(dx) < R * 2));
-    hop(vx, R * (over ? 5.4 : Math.abs(dx) > R * 3 ? 4.4 : 3.3));
+  const shortText = (s, n = 26) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
+  function topTask(now) {
+    try { return reminders(now).find(it => it.urgency <= 3 && !muted[muteKey(it)]) || null; } catch { return null; }
   }
-  function flyLife(dt) {
-    if (!fly.on) {
-      if (T > fly.next && b.sleep && Math.random() < .5) { fly.next = T + rand(45, 100); return; }   // half the time it lets a sleeper be
-      if (T > fly.next && !b.breath && !b.held && !b.task && T - ball.played > 25 && !reduce)
-        Object.assign(fly, { on: true, x: Math.random() < .5 ? -10 : W + 10, y: H * rand(.2, .45), vx: 0, vy: 0, until: T + rand(18, 28), seed: rand(0, 99), perch: false, sit: b.sleep ? T + rand(3, 6) : Math.random() < .45 ? T + rand(5, 10) : 1e9 }), fly.next = T + 1e9;
-      return;
-    }
-    let tx, ty;
-    const hx = b.x, hy = desk - b.y - b.h * b.s - R * .12;
-    if (fly.perch) {
-      fly.x = hx + R * .1; fly.y = hy;
-      if (T > fly.sitUntil || !onGround() || b.held) { fly.perch = false; fly.sit = 1e9; fly.vy = -R * 4; fly.until = Math.min(fly.until, T + 3); if (!b.sleep) { muse(pick(['bye!', 'oh…', 'come back!']), 1.4); b.wave = T + 1.6; } }
-      return;
-    }
-    if (T > fly.until) { tx = fly.x < W / 2 ? -60 : W + 60; ty = H * .1; if (fly.x < -40 || fly.x > W + 40) { fly.on = false; fly.next = T + rand(45, 100); return; } }
-    else if (T > fly.sit && onGround()) { tx = hx; ty = hy; if (Math.hypot(fly.x - hx, fly.y - hy) < R * .2) { fly.perch = true; fly.sitUntil = T + rand(4, 7) * (b.sleep ? 2 : 1); if (!b.sleep) { joy(.6); muse('oh…!', 1.6); } } }
-    else { tx = W * (.5 + .38 * Math.sin(T * .23 + fly.seed)); ty = H * (.38 + .16 * Math.sin(T * .37 + fly.seed * 2)); }
-    if (T < fly.sit && Math.hypot(fly.x - hx, fly.y - hy) < R * 1.3) { tx = fly.x + (fly.x - hx) * 3; ty = fly.y - R * 3; }   // it dodges a jumping buddy
-    const ax = (tx - fly.x) * 2.2 + Math.sin(T * 7 + fly.seed) * R * 3, ay = (ty - fly.y) * 2.2 + Math.cos(T * 5.3 + fly.seed) * R * 3;
-    fly.vx = (fly.vx + ax * dt) * Math.pow(.25, dt); fly.vy = (fly.vy + ay * dt) * Math.pow(.25, dt);
-    fly.x += fly.vx * dt; fly.y += fly.vy * dt;
+  function presentTime(withTask) {
+    const now = new Date();
+    present({ kind: 'time', text: hm(now), hold: 4.2 });
+    const it = topTask(now);
+    if (it && (withTask || T - taskAt > 290)) { taskAt = T; present({ kind: 'task', text: shortText(it.text), sub: dueLabel(it, now).toUpperCase(), hold: 5.5 }); }
   }
-
-  /* ---------- the face: each mood is a set of targets the face eases toward ---------- */
-  function faceTargets() {
-    let o = 1, hp = 0, sm = .35, mo = 0, bl = .16, sq = 0, wd = 0;
-    const p = b.breath ? (T - b.breath.start) % 14 : -1;
-    if (b.sleep) { o = 0; sm = .1; mo = .1 + .05 * Math.sin(T * 1.4); bl = .12; }
-    else if (b.breath) { o = 0; sm = .25; mo = p >= 8 ? .35 : 0; bl = .2 + .3 * breathK(); }
-    else if (T < b.dizzy) { sm = -.2; mo = .3; }
-    else if (b.held) { wd = 1; mo = .6; sm = .2; bl = .3; }
-    else if (fly.perch) { wd = .6; sm = .6; mo = .2; bl = .5; }
-    else if (b.task && b.task.until && b.task.kind === 'drink') { mo = .3; sm = 0; o = .6; }
-    else if (T < b.grumpy) { sq = 1; sm = -.7; o = .8; bl = .05; }
-    else if (T < b.shy) { hp = 1; bl = .85; sm = .5; }
-    else if (T < b.joy) { hp = 1; mo = .7; sm = 1; bl = .6; }
-    else if (T < b.happy) { hp = 1; sm = .9; mo = .25; bl = .45; }
-    else if (b.yawn > T) { o = .1; mo = .85; sm = 0; }
-    else if (T < b.rub) o = .3;
-    else if (b.sleepy) { o = .45; sm = .15; }
-    else if (T < b.sigh) { o = .55; sm = -.15; mo = .15; }
-    else if (T < b.hum) { mo = .2 + .18 * Math.abs(Math.sin(T * 7)); sm = .3; o = .8; }
-    else if (T < b.curious || fly.on) { wd = .35; sm = .25; }
-    return { o, hp, sm, mo, bl, sq, wd };
+  function formK(dl) {   // how far one piece is along: 0 at home, 1 in its place in the words
+    if (!show) return 0;
+    const t = T - show.t0, back = SHOW_IN + show.hold;
+    if (t < back) return ease(clamp((t - dl) / (SHOW_IN - .55), 0, 1));
+    return 1 - ease(clamp((t - back - dl) / (SHOW_OUT - .55), 0, 1));
   }
-  function easeFace(dt) {
-    const t = faceTargets(), k = (1 - Math.exp(-dt * 11)), kk = (1 - Math.exp(-dt * 7));
-    F.open += (t.o - F.open) * k; F.happy += (t.hp - F.happy) * k; F.smile += (t.sm - F.smile) * kk; F.mouth += (t.mo - F.mouth) * k;
-    F.blush += (t.bl - F.blush) * kk; F.squint += (t.sq - F.squint) * k; F.wide += (t.wd - F.wide) * k;
-    const k8 = 1 - Math.exp(-dt * 8); F.dizzy += ((T < b.dizzy ? 1 : 0) - F.dizzy) * k8; F.cross += ((T < b.grumpy && T > b.dizzy ? 1 : 0) - F.cross) * k8;
-    if (T > b.lookAt && !fly.on) {
-      if (T - ball.played < 25) { b.tlx = clamp((ball.x - b.x) / (W * .25), -1, 1); b.tly = clamp(-(ball.y - b.h * .6) / (H * .3), -1, 1); }
-      else if (Math.random() < dt * .5) { b.tlx = rand(-1, 1) * .7; b.tly = rand(-.5, .3); }
-    }
-    if (T < b.grumpy && T > b.dizzy) { b.tlx = b.face > 0 ? 1 : -1; b.tly = .2; }   // sulking: won't look at you
-    if (T < b.shy) { b.tlx = Math.sin(T * 2) > 0 ? .9 : -.9; b.tly = .5; }
-    const ek = (1 - Math.exp(-dt * 18)); b.lx += (b.tlx - b.lx) * ek; b.ly += (b.tly - b.ly) * ek;   // eyes dart, like real saccades
-    b.fk += ((b.face || 1) - b.fk) * (1 - Math.exp(-dt * 6));   // the body turns slower
-    if (T > b.blinkAt) { b.blinkT = T; b.blinkAt = T + (Math.random() < .2 ? .3 : rand(2, 6)) * (b.sleepy ? .6 : 1); }
-  }
-  const blinkK = () => { const p = (T - b.blinkT) / (b.sleepy ? .35 : .17); return p >= 0 && p <= 1 ? Math.sin(p * Math.PI) : 0; };
-
-  function update(dt) {
-    T += dt;
-    if (b.x === null) { b.x = W * .45; ball.x = W * .68; }
-    b.x = clamp(b.x, b.w / 2, W - b.w / 2); ball.x = clamp(ball.x, br(), W - br());
-    if (T - accAt > 3) { accAt = T; acc = css('--accent') || acc; font = css('--f-flip') || font; }
-    // hold-to-breathe: a finger kept still on it
-    if (ptr) b.touched = T;
-    if (ptr && ptr.target === 'body' && ptr.mode === 'tap' && T - ptr.t0 > .55) { ptr.mode = 'breathe'; b.breath = { start: T, word: '' }; b.walkTo = null; b.task = null; }
-    if (b.breath) { const w = breathWord(); if (w !== b.breath.word) { b.breath.word = w; say(w, 30); blip(w === 'hold' ? 440 : 330, w === 'and out' ? 250 : 440, .4, .018); } }
-    if (b.prep) { b.crouch = Math.min(1, b.crouch + dt * 12); if (T >= b.prep.at) { b.vx = b.prep.vx; b.vy = b.prep.vy; b.sv += 3.2; b.lv += -b.prep.vx / (R * 5); b.prep = null; } }
-    else b.crouch = Math.max(0, b.crouch - dt * 10);
-    think(dt); flyLife(dt);
-    const n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;
-    for (let i = 0; i < n; i++) physics(h);
-    easeFace(dt);
-    // arms ease toward a pose for the moment
-    const wob = Math.sin(T * 2.2) * .05;
-    let la = .7 + wob, ra = .7 + wob;
-    if (b.held || T < b.dizzy) { la = 2.5 + Math.sin(T * 9) * .35; ra = 2.5 + Math.sin(T * 9 + 1) * .35; }
-    else if (b.prep) la = ra = .35;
-    else if (b.y > 0) la = ra = 1.2 + clamp(-b.vy / (R * 6), -.5, .7);   // trailing low on the way up, floating up on the way down
-    else if (T < b.rub) { la = ra = -2.1 + Math.sin(T * 16) * .15; }   // rubbing its eyes
-    else if (T < b.shy) { la = ra = -2.25; }                            // hands over its face
-    else if (b.yawn > T || breathK() > .4) { la = ra = 2.75; }
-    else if (T < b.joy) { la = 2.6 + Math.sin(T * 16) * .25; ra = 2.6 + Math.sin(T * 16 + 1.5) * .25; }
-    else if (T < b.happy) { la = 1.45 + Math.sin(T * 14) * .3; ra = 1.45 + Math.sin(T * 14 + 1.5) * .3; }
-    else if (T < b.grumpy) { la = ra = -.35; }                          // arms folded in a huff
-    if (T < b.wave && !b.held) ra = 2.55 + Math.sin(T * 12) * .45;
-    if (b.task && b.task.until && b.task.kind !== 'sniff') { const a = b.task.kind === 'drink' ? -1.75 : 2.2; if (b.face > 0) ra = a; else la = a; }   // reaching for the glass or over the plant
-    { const n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;   // a light spring, so they overshoot a little
-      for (let i = 0; i < n; i++) { b.lav += ((la - b.la) * 220 - b.lav * 16) * h; b.rav += ((ra - b.ra) * 220 - b.rav * 16) * h; b.la += b.lav * h; b.ra += b.rav * h; } }
-    // the glass rises to its mouth and goes back down
-    const drinking = b.task && b.task.kind === 'drink' && b.task.until && T - b.task.start < 2.2;
-    glass.lift += ((drinking ? 1 : 0) - glass.lift) * (1 - Math.exp(-dt * 5));
-    for (let i = fx.length - 1; i >= 0; i--) {
-      const p = fx[i]; p.age += dt; if (p.age > p.life) { fx.splice(i, 1); continue; }
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      if (p.kind === 'drop') { p.vy += R * 20 * dt; if (p.y > desk - R * .5) { p.age = p.life; emit('splash', p.x, desk - R * .5, 2, .2); } }
-      else if (p.kind === 'splash') p.vy += R * 12 * dt;
-      else if (p.kind === 'spark') { p.vx *= Math.pow(.05, dt); p.vy *= Math.pow(.05, dt); } else p.x += Math.sin(p.age * 4 + p.sz * 9) * R * .3 * dt;
+  const showK = () => { if (!show) return 0; const t = T - show.t0, back = SHOW_IN + show.hold; return t < back ? sstep(0, SHOW_IN, t) : 1 - sstep(back, back + SHOW_OUT, t); };
+  function runShows() {
+    const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
+    if (m !== lastMin) { const first = lastMin < 0; lastMin = m; if (!first) presentTime(false); }
+    if (show && T - show.t0 > SHOW_IN + show.hold + SHOW_OUT) { show = null; gapUntil = T + .5; }
+    if (!show && queue.length && T > gapUntil && W) {
+      show = queue.shift(); show.t0 = T; layout(show);
+      reform();
     }
   }
-
-  /* ---------- tasks ---------- */
-  function drink(own) {
-    if (glass.level < .2) { if (own) return; glass.level = .9; happy(1.6); say('thank you!'); blip(400, 900, .5, .03); return; }
-    if (!own) wake();
-    b.task = { kind: 'drink', x: glassX(), done() { glass.level = Math.max(.1, glass.level - .25); happy(1.4); (own ? muse : say)(pick(['ahh', 'you drink too?', 'refreshing!', 'mm, water']), 2); } };
-  }
-  function waterPlant() {
-    wake();
-    b.task = { kind: 'water', x: plantX(), done() {
-      plant.wv += 3;
-      if (Date.now() - B.watered > 3600e3) {
-        B.watered = Date.now(); B.leaves = Math.min(10, B.leaves + 1); save(); plant.grow = T;
-        joy(2); hop(0, R * 4); say(B.leaves >= 10 ? 'it bloomed!!' : 'a new leaf!'); blip(600, 1200, .4, .03);
-        emit('spark', plantX(), desk - R * (.6 + .17 * Math.min(9, B.leaves)), 8, 1.5);
-      } else say('it’s had enough', 2);
-    } };
-  }
-
-  /* ---------- drawing ---------- */
-  function drawDesk() {
-    const g = x.createLinearGradient(0, desk, 0, H);
-    g.addColorStop(0, 'rgba(255,255,255,.035)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, desk, W, H - desk);
-    const l = x.createLinearGradient(0, 0, W, 0), c = clamp(b.x / W, .05, .95);
-    l.addColorStop(0, 'rgba(255,255,255,.04)'); l.addColorStop(Math.max(0, c - .18), 'rgba(255,255,255,.12)');
-    l.addColorStop(c, rgba(acc, .55 - Math.min(.4, b.y / (R * 8)))); l.addColorStop(Math.min(1, c + .18), 'rgba(255,255,255,.12)'); l.addColorStop(1, 'rgba(255,255,255,.04)');
-    x.fillStyle = l; x.fillRect(0, desk, W, Math.max(1, D));
-    const k = Math.max(0, 1 - b.y / (R * 6)), rg = x.createRadialGradient(b.x, desk, 0, b.x, desk, R * 1.7);   // a pool of light under it, fainter as it rises
-    rg.addColorStop(0, rgba(acc, .13 * k)); rg.addColorStop(1, rgba(acc, 0));
-    x.fillStyle = rg; x.fillRect(b.x - R * 1.7, desk - R * .45, R * 3.4, R * .9);
-    x.fillStyle = 'rgba(0,0,0,.5)'; x.beginPath(); x.ellipse(b.x, desk + D, b.w * .42 * (1 - Math.min(.6, b.y / (R * 8))), R * .06, 0, 0, TAU); x.fill();
-    for (const m of motes) {   // dust drifting in the light
-      const mx = ((m.x * W + Math.sin(T * .1 + m.p) * R) % W + W) % W, my = desk - (m.y * H * .55 + T * R * .05 * m.s) % (H * .55);
-      x.fillStyle = `rgba(255,255,255,${.05 + .05 * Math.sin(T * .7 + m.p)})`; x.beginPath(); x.arc(mx, my, D * m.s * 1.2, 0, TAU); x.fill();
-    }
-  }
-  function drawPlant() {
-    const px = plantX(), pw = R * .62, ph = R * .5, n = Math.min(9, B.leaves), sway = Math.sin(T * .9) * .05 + plant.w * .2;
-    x.lineWidth = Math.max(1, D * 1.1); x.strokeStyle = 'rgba(255,255,255,.28)'; x.fillStyle = '#060606';
-    x.beginPath(); x.moveTo(px - pw / 2, desk - ph); x.lineTo(px + pw / 2, desk - ph); x.lineTo(px + pw * .38, desk); x.lineTo(px - pw * .38, desk); x.closePath(); x.fill(); x.stroke();
-    const gk = clamp((T - plant.grow) / .9, 0, 1), sh = R * (.35 + .17 * (n - 1 + back(gk))), tx = px + Math.sin(sway) * sh, ty = desk - ph - sh;
-    x.strokeStyle = rgba(acc, .5); x.beginPath(); x.moveTo(px, desk - ph); x.quadraticCurveTo(px + Math.sin(sway) * sh * .3, desk - ph - sh * .55, tx, ty); x.stroke();
-    for (let i = 0; i < n; i++) {
-      const k = (i + 1) / (n + 1), side = i % 2 ? 1 : -1, ex = px + (tx - px) * k * k, ey = desk - ph - sh * k, sc = i === n - 1 ? back(gk) : 1;
-      x.save(); x.translate(ex, ey); x.rotate(side * (.75 - k * .25) + sway * 3 + Math.sin(T * 1.3 + i) * .05); x.scale(sc, sc);
-      x.fillStyle = rgba(acc, .3 + .3 * k); x.beginPath(); x.ellipse(side * R * .15, 0, R * .16, R * .065, 0, 0, TAU); x.fill(); x.restore();
-    }
-    if (B.leaves >= 10) {   // in bloom
-      x.save(); x.translate(tx, ty); x.rotate(T * .2); x.scale(back(gk), back(gk));
-      for (let i = 0; i < 6; i++) { x.rotate(TAU / 6); x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.ellipse(R * .09, 0, R * .09, R * .045, 0, 0, TAU); x.fill(); }
-      x.fillStyle = acc; x.beginPath(); x.arc(0, 0, R * .05, 0, TAU); x.fill(); x.restore();
-    }
-  }
-  function glassShape(gx, gy, s, level, tilt) {
-    const gw = R * .34 * s, gh = R * .55 * s;
-    x.save(); x.translate(gx, gy); x.rotate(tilt);
-    const lv = clamp(level, 0, 1) * gh * .9;
-    if (lv > 0) {
-      const top = gw * (.4 + .1 * lv / gh), slosh = Math.sin(T * 3) * D * .8 - tilt * gw * .6;
-      x.fillStyle = rgba(acc, .32);
-      x.beginPath(); x.moveTo(-gw * .4, 0); x.lineTo(gw * .4, 0); x.lineTo(top, -lv - slosh);
-      for (let i = 10; i >= 0; i--) x.lineTo(-top + 2 * top * i / 10, -lv + slosh * (i / 5 - 1) + Math.sin(T * 3 + i) * D * .6);
-      x.closePath(); x.fill();
-    }
-    x.strokeStyle = 'rgba(255,255,255,.32)'; x.lineWidth = Math.max(1, D * 1.1);
-    x.beginPath(); x.moveTo(-gw * .5, -gh); x.lineTo(-gw * .4, 0); x.lineTo(gw * .4, 0); x.lineTo(gw * .5, -gh); x.stroke();
-    x.restore();
-  }
-  function drawGlass() {   // on the desk, or in its hand at the corner of its mouth, tipping as it gulps
-    const k = ease(clamp(glass.lift, 0, 1)), hand = b.hand && glass.lift > .02 ? b.hand : { x: glassX(), y: desk - R * .2 };
-    const gx = glassX() + (hand.x - glassX()) * k, gy = desk + (hand.y + R * .2 - desk) * k;
-    const glug = b.task && b.task.kind === 'drink' && b.task.until ? Math.sin((T - b.task.start) * 6) : 0;
-    glassShape(gx, gy, 1 - .2 * k, glass.level, glass.tilt - b.face * k * (.6 + .3 * glug));
-    if (k > .3 && b.hand) {   // the hand in front of the glass
-      x.globalAlpha = Math.min(1, (k - .3) * 3); x.fillStyle = '#202024'; x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = Math.max(1, D);
-      x.beginPath(); x.arc(b.hand.x, b.hand.y, b.hand.r, 0, TAU); x.fill(); x.stroke(); x.globalAlpha = 1;
-    }
-  }
-  function drawBall() {
-    const r = br(), cx = ball.x, cy = desk - ball.y - r;
-    x.save(); x.translate(cx, cy); x.rotate(ball.rot);
-    x.fillStyle = '#0c0c0e'; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill();
-    x.strokeStyle = rgba(acc, .7); x.lineWidth = r * .16; x.beginPath(); x.arc(0, 0, r * .62, -.9, .9); x.stroke();
-    x.beginPath(); x.arc(0, 0, r * .62, Math.PI - .9, Math.PI + .9); x.stroke();
-    x.restore();
-    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = Math.max(1, D); x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.stroke();
-  }
-  function drawFly() {
-    if (!fly.on) return;
-    const pulse = .6 + .4 * Math.sin(T * 6 + fly.seed), g = x.createRadialGradient(fly.x, fly.y, 0, fly.x, fly.y, R * .45);
-    g.addColorStop(0, `rgba(249,226,175,${.45 * pulse})`); g.addColorStop(1, 'rgba(249,226,175,0)');
-    x.fillStyle = g; x.fillRect(fly.x - R * .45, fly.y - R * .45, R * .9, R * .9);
-    x.fillStyle = `rgba(255,246,220,${.6 + .4 * pulse})`; x.beginPath(); x.arc(fly.x, fly.y, D * 1.8, 0, TAU); x.fill();
-    x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = D; const fl = Math.sin(T * 40) * D * 2.5;
-    x.beginPath(); x.moveTo(fly.x - D * 3, fly.y - D * 2 + fl); x.lineTo(fly.x, fly.y); x.lineTo(fly.x + D * 3, fly.y - D * 2 + fl); x.stroke();
-  }
-  function limb(side, sx, sy, ang, len, lw) {   // a soft arm with a round hand; ang: 0 down, π/2 out, π up, < 0 inward
-    const ex = sx + side * Math.sin(ang) * len, ey = sy + Math.cos(ang) * len;
-    x.lineCap = 'round';
-    const qx = (sx + ex) / 2, qy = (sy + ey) / 2 + R * .08;   // bowed a little toward gravity: jelly, not wire
-    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = lw + 2.4 * D; x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(qx, qy, ex, ey); x.stroke();
-    x.strokeStyle = '#1c1c20'; x.lineWidth = lw; x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(qx, qy, ex, ey); x.stroke();
-    x.fillStyle = '#202024'; x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = Math.max(1, D);
-    x.beginPath(); x.arc(ex, ey, lw * .6, 0, TAU); x.fill(); x.stroke();
-    return { x: ex, y: ey };
-  }
-  const inFront = a => a > 1.4 || a < 0;
-  function blobPath(w, h, wob) {
-    x.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const a = i / 48 * TAU, c = Math.cos(a), s = Math.sin(a), r = 1 + wob * Math.sin(a * 3 + T * 9) * (s > 0 ? 1 : .3);
-      const px = w / 2 * spow(c, .8) * r, py = -h / 2 - h / 2 * (s > 0 ? spow(s, .85) : spow(s, .45)) * r;
-      i ? x.lineTo(px, py) : x.moveTo(px, py);
-    }
-    x.closePath();
-  }
-  function drawBuddy() {
-    const bk = breathK(), sc = 1 + .22 * bk, bob = b.sleep ? Math.sin(T * 1.4) * .035 : b.breath ? 0 : Math.sin(T * 2.2) * .014;
-    const sy = b.s * sc * (1 + bob), sx = sc / Math.sqrt(b.s) * (1 - bob * .5);
-    const w = b.w * sx, h = b.h * sy, wob = clamp(Math.abs(b.sv) * .006 + Math.abs(b.lv) * .01, 0, .04);
-    if (bk > .02) {   // a soft halo grows as you breathe in
-      x.strokeStyle = rgba(acc, .16 * bk); x.lineWidth = D * 1.2;
-      x.beginPath(); x.ellipse(b.x, desk - h / 2, w * (.7 + .25 * bk), h * (.68 + .25 * bk), 0, 0, TAU); x.stroke();
-    }
-    x.save(); x.translate(b.x, desk - b.y);
-    x.translate(0, -h / 2); x.rotate(b.ang); x.translate(0, h / 2);
-    x.transform(1, 0, -b.lean, 1, 0, 0);   // jelly: the top lags behind
-
-    // feet, then arms, both behind the body so it hides where they join
-    const fw = w * .11, fh = h * .07, lift = b.y > 0 ? fh * .7 : 0;
-    x.fillStyle = '#101012'; x.strokeStyle = 'rgba(255,255,255,.15)'; x.lineWidth = Math.max(1, D);
-    for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * w * .22 + b.fk * w * .03, -fh * .3 + lift, fw, fh, 0, 0, TAU); x.fill(); x.stroke(); }
-    const lw = R * .2, shY = -h * .36, armL = a => R * (a < 0 ? .62 : .55), task = b.task && b.task.until && b.task.kind !== 'sniff';
-    const front = [];
-    for (const [side, a] of [[-1, b.la], [1, b.ra]]) {
-      if (inFront(a) || task) front.push([side, a]);
-      else limb(side, side * w * .46, shY, a, armL(a), lw);
-    }
-
-    // the body: dark glass with a hairline rim, a soft highlight, the accent glowing up from the desk
-    blobPath(w, h, wob);
-    const g = x.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, '#242428'); g.addColorStop(1, '#060607');
-    x.fillStyle = g; x.fill();
-    x.save(); x.clip();
-    const rg = x.createRadialGradient(0, R * .2, 0, 0, R * .2, w * .7); rg.addColorStop(0, rgba(acc, .22 + .25 * bk)); rg.addColorStop(1, rgba(acc, 0));
-    x.fillStyle = rg; x.fillRect(-w, -h * 1.1, w * 2, h * 1.3);
-    x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.ellipse(-w * .2 - b.lean * w * .1, -h * .8, w * .22, h * .08, -.4, 0, TAU); x.fill();
-    x.restore();
-    blobPath(w, h, wob); x.strokeStyle = 'rgba(255,255,255,.17)'; x.lineWidth = Math.max(1, D * 1.2); x.stroke();
-
-    // the face turns with it: everything shifts toward where it looks and faces
-    const ox = b.lx * w * .09 + b.fk * w * .04, ex = w * .21, ey = -h * .56 + b.ly * h * .07;
-    const size = 1 + .28 * F.wide, ew = w * .088 * size, eF = h * .22 * size;
-    const open = clamp(F.open * (1 - blinkK()) * (1 - F.happy), 0, 1);
-    x.lineCap = 'round';
-    for (const s of [-1, 1]) {
-      const cx = s * ex * (1 - s * b.lx * .08) + ox, cy = ey;
-      const gl = x.createRadialGradient(cx, cy, 0, cx, cy, ew * 1.9);   // the glow: a soft gradient, cheaper than shadowBlur
-      gl.addColorStop(0, `rgba(255,255,255,${.22 * Math.max(open, .35)})`); gl.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = gl; x.fillRect(cx - ew * 1.9, cy - ew * 1.9, ew * 3.8, ew * 3.8);
-      x.fillStyle = '#f4f4f4'; x.strokeStyle = '#f4f4f4'; x.lineWidth = ew * .5;
-      if (F.dizzy > .02) {
-        x.globalAlpha = F.dizzy; x.lineWidth = ew * .28; x.beginPath();
-        for (let i = 0; i < 30; i++) { const a = i * .45 + T * 10 * s, r = ew * .05 * i / 1.6 * F.dizzy; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
-        x.stroke(); x.globalAlpha = 1 - F.dizzy; x.lineWidth = ew * .5;
-      }
-      const eh = eF * open, ea = clamp((eh / ew - .2) / .2, 0, 1), ga0 = x.globalAlpha;
-      if (ea > 0) {
-        x.globalAlpha = ga0 * ea * ea * (3 - 2 * ea);
-        const top = cy - eh / 2 + (eF - eh) * .2;
-        x.beginPath(); x.roundRect ? x.roundRect(cx - ew / 2, top, ew, eh, ew / 2) : x.ellipse(cx, cy, ew / 2, eh / 2, 0, 0, TAU); x.fill();
-        x.fillStyle = 'rgba(0,0,0,.5)';
-        x.beginPath(); x.arc(cx + b.lx * ew * .18, top + eh * .3 + b.ly * eh * .12, ew * .17, 0, TAU); x.fill();
-        x.globalAlpha = ga0;
-      }
-      const closed = clamp(1 - eh / (ew * .7), 0, 1) * (1 - F.happy);
-      const ga = 1 - F.dizzy;
-      if (closed > .02) { x.globalAlpha = closed * ga; x.beginPath(); x.arc(cx, cy - ew * .35, ew * .8, .22 * Math.PI, .78 * Math.PI); x.stroke(); }
-      if (F.happy > .02) { x.globalAlpha = F.happy * ga; x.beginPath(); x.arc(cx, cy + ew * .6, ew * .95, 1.2 * Math.PI, 1.8 * Math.PI); x.stroke(); }
-      x.globalAlpha = 1;
-      if (F.squint > .02 && ea > .5) {   // a cross brow: a dark lid sloping down toward the middle
-        x.fillStyle = '#1c1c20'; const k = F.squint, inn = -s;
-        x.beginPath(); x.moveTo(cx - ew, cy - eF); x.lineTo(cx + ew, cy - eF);
-        x.lineTo(cx + inn * ew * .6, cy - eF * .5 + eF * .42 * k); x.lineTo(cx - inn * ew * .6, cy - eF * .5 + eF * .05 * k); x.closePath(); x.fill();
+  function reform() { if (!show) return; const c = creature(); show.data = c.form ? c.form(show) : null; if (show.data) show.data.who = kind; }
+  const mine = () => show && show.data && show.data.who === kind ? show.data : null;
+  function drawCaption() {   // the quiet words that go with a show: a task's due time, under it
+    if (!show || !show.sub) return;
+    const k = showK(); if (k < .02) return;
+    if (kind === 'ember' || kind === 'swarm') {   // sparks and fireflies sketch a task's words; the words settle out of them
+      const kw = sstep(.6, 1, k); if (kw > .01) {
+        x.globalCompositeOperation = 'source-over'; x.globalAlpha = kw * .92; x.fillStyle = kind === 'ember' ? '#ffe2b8' : '#eaffc8';
+        x.font = `500 ${Math.round(show.data ? show.data.size : show.size)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(show.text, W / 2, show.cy);
       }
     }
-    x.fillStyle = rgba(acc, F.blush * .75);
-    for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * w * .31 + ox * .6, ey + eF * .6, w * .066 * (1 + F.blush * .3), h * .03, 0, 0, TAU); x.fill(); }
-    const mx = ox * .75, my = ey + eF * .62, mw = w * .05;
-    x.strokeStyle = 'rgba(255,255,255,.62)'; x.lineWidth = Math.max(1, ew * .2);
-    // one mouth that morphs: a line curve fades into an open mouth, which blends from an "o" to a wide grin
-    const ss = (a0, a1, v) => { const k = clamp((v - a0) / (a1 - a0), 0, 1); return k * k * (3 - 2 * k); };
-    const op = ss(.04, .16, F.mouth), grin = ss(.35, .65, F.smile);
-    if (op < .98) { x.globalAlpha = 1 - op; x.beginPath(); x.moveTo(mx - mw, my); x.quadraticCurveTo(mx, my + F.smile * w * .06, mx + mw, my); x.stroke(); }
-    if (op > .02) {
-      const mh = w * .055 * Math.max(F.mouth, .08), hw = mw * ((.55 + .3 * F.mouth) * (1 - grin) + 1.1 * grin);
-      x.globalAlpha = op; x.fillStyle = '#000'; x.beginPath();
-      x.moveTo(mx - hw, my + mh * .6 * (1 - grin));
-      x.bezierCurveTo(mx - hw, my + mh * (1.6 + 1 * grin), mx + hw, my + mh * (1.6 + 1 * grin), mx + hw, my + mh * .6 * (1 - grin));   // bottom
-      x.bezierCurveTo(mx + hw, my - mh * (1 - grin), mx - hw, my - mh * (1 - grin), mx - hw, my + mh * .6 * (1 - grin));                 // top, flat for a grin
-      x.fill(); x.stroke();
-      if (grin > .05) { x.globalAlpha = op * grin; x.fillStyle = rgba(acc, .55); x.beginPath(); x.ellipse(mx, my + mh * 1.25, mw * .45, mh * .35, 0, 0, TAU); x.fill(); }
-    }
-    x.globalAlpha = 1;
-    for (const [side, a] of front) {
-      const hand = limb(side, side * w * .46, shY, a, armL(a), lw);
-      if (side === b.face) { const pt = x.getTransform().transformPoint(new DOMPoint(hand.x, hand.y)); b.hand = { x: pt.x - drift.x, y: pt.y - drift.y, r: lw * .6 }; }
-      if (task && b.task.kind === 'water' && side === b.face) {   // a little hairline watering can, tipped over the plant
-        x.save(); x.translate(hand.x, hand.y); x.rotate(side * .5);
-        x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = Math.max(1, D * 1.1); x.fillStyle = '#0b0b0d';
-        const cw = R * .3, ch = R * .24; x.beginPath(); x.rect(-cw / 2, -ch * .2, cw, ch); x.fill(); x.stroke();
-        x.beginPath(); x.moveTo(side * cw / 2, ch * .5); x.lineTo(side * cw * 1.1, ch * .05); x.stroke();
-        x.beginPath(); x.arc(0, -ch * .2, cw * .3, Math.PI, 0); x.stroke();
-        x.restore();
-      }
-    }
-    if (F.dizzy > .02) for (let i = 0; i < 3; i++) {   // stars round a dizzy head
-      const a = T * 5 + i * TAU / 3; x.fillStyle = `rgba(255,255,255,${.8 * F.dizzy})`;
-      x.beginPath(); x.arc(Math.cos(a) * w * .42, -h * 1.06 + Math.sin(a) * h * .08, R * .05 * F.dizzy, 0, TAU); x.fill();
-    }
-    if (F.cross > .02) {   // a little cross mark of annoyance
-      x.strokeStyle = rgba(acc, .8 * F.cross); x.lineWidth = D * 1.6; const ax = -b.face * w * .38, ay = -h * .95, a = R * .08 * F.cross * (1 + .15 * Math.sin(T * 10));
-      x.beginPath(); x.moveTo(ax - a, ay - a * .3); x.lineTo(ax + a, ay + a * .3); x.moveTo(ax - a * .3, ay - a); x.lineTo(ax + a * .3, ay + a); x.stroke();
-    }
-    x.restore();
-  }
-  function drawFx() {
-    for (const p of fx) {
-      const k = p.age / p.life, a = k < .15 ? k / .15 : 1 - (k - .15) / .85;
-      x.globalAlpha = clamp(a, 0, 1);
-      if (p.kind === 'heart') {
-        const s = R * .14 * p.sz * back(Math.min(1, k * 4)) * (1 + k * .3);
-        x.fillStyle = acc; x.beginPath(); x.moveTo(p.x, p.y + s * .9);
-        x.bezierCurveTo(p.x - s * 1.6, p.y - s * .3, p.x - s * .6, p.y - s * 1.3, p.x, p.y - s * .35);
-        x.bezierCurveTo(p.x + s * .6, p.y - s * 1.3, p.x + s * 1.6, p.y - s * .3, p.x, p.y + s * .9); x.fill();
-      } else if (p.kind === 'z') {
-        x.fillStyle = 'rgba(255,255,255,.6)'; x.font = `300 ${R * (.3 + k * .3)}px ${font}`; x.fillText('z', p.x + k * R * .6, p.y);
-      } else if (p.kind === 'spark') {
-        const s = R * .08 * (1 - k * .5); x.fillStyle = k < .4 ? '#fff' : acc;
-        x.beginPath(); x.moveTo(p.x, p.y - s * 2); x.lineTo(p.x + s * .5, p.y - s * .5); x.lineTo(p.x + s * 2, p.y); x.lineTo(p.x + s * .5, p.y + s * .5);
-        x.lineTo(p.x, p.y + s * 2); x.lineTo(p.x - s * .5, p.y + s * .5); x.lineTo(p.x - s * 2, p.y); x.lineTo(p.x - s * .5, p.y - s * .5); x.fill();
-      } else if (p.kind === 'splash') {
-        x.fillStyle = rgba(acc, .7); x.beginPath(); x.arc(p.x, p.y, R * .02, 0, TAU); x.fill();
-      } else if (p.kind === 'note') {
-        x.fillStyle = 'rgba(255,255,255,.55)'; x.font = `300 ${R * .34}px ${font}`; x.fillText('♪', p.x + Math.sin(p.age * 3) * R * .15, p.y);
-      } else if (p.kind === 'drop') {
-        x.fillStyle = rgba(acc, .8); x.beginPath(); x.ellipse(p.x, p.y, R * .035, R * .06, 0, 0, TAU); x.fill();
-      }
-    }
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = k * .75;
+    x.font = `500 ${Math.round(Math.max(12 * D, show.size * .3))}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#fff';
+    if ('letterSpacing' in x) x.letterSpacing = `${Math.round(D * 3)}px`;
+    x.fillText(show.sub, W / 2, show.cy + show.size * .95 + (1 - k) * D * 8);
+    if ('letterSpacing' in x) x.letterSpacing = '0px';
     x.globalAlpha = 1;
   }
-  function drawSay() {   // its words type out, with a soft babble, then fade
-    if (T > b.sayUntil || !b.say) return;
-    const n = Math.min(b.say.length, Math.floor((T - b.sayAt) * 26));
-    if (n > b.sayN) { const ch = b.say[n - 1]; if (/\w/.test(ch) && n % 3 === 1) blip(rand(420, 640), rand(380, 700), .04, .008, 'triangle'); b.sayN = n; }
-    const a = Math.min(1, (T - b.sayAt) / .15, (b.sayUntil - T) / .4);
-    x.globalAlpha = clamp(a, 0, 1);
-    x.font = `300 ${Math.round(R * .46)}px ${font}`;
-    const full = b.say.toUpperCase(), fw = x.measureText(full).width;
-    x.fillStyle = 'rgba(255,255,255,.85)';
-    const tx = clamp(b.x, fw / 2 + R * .5, W - fw / 2 - R * .5) - fw / 2, ty = desk - b.y - b.h * b.s - R * .7 - (glass.lift > .1 ? R * .25 : 0) - (fly.perch ? R * .35 : 0);
-    x.fillText(full.slice(0, n), tx, ty + (1 - a) * R * .15);
+  function drawBreathWord() {
+    if (!breath) return;
+    const p = (T - breath.t0) % 14, word = p < 4 ? 'BREATHE IN' : p < 8 ? 'HOLD' : 'AND OUT', pk = p < 4 ? p / 4 : p < 8 ? (p - 4) / 4 : (p - 8) / 6;
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = .7 * Math.min(1, (T - breath.t0) * 2) * (1 - .4 * Math.abs(Math.sin(pk * Math.PI) - 1) * 0);
+    x.font = `300 ${Math.round(H * .07)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff';
+    if ('letterSpacing' in x) x.letterSpacing = `${Math.round(D * 4)}px`;
+    x.fillText(word, W / 2, H * .2);
+    if ('letterSpacing' in x) x.letterSpacing = '0px';
     x.globalAlpha = 1;
   }
+  const breathK = () => { if (!breath) return 0; const p = (T - breath.t0) % 14; return p < 4 ? ease(p / 4) : p < 8 ? 1 : 1 - ease((p - 8) / 6); };
 
-  /* ---------- touch ---------- */
-  const local = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * D - drift.x, y: (e.clientY - r.top) * D - drift.y }; };
-  const onBody = p => { const cx = b.x, cy = desk - b.y - b.h / 2; return ((p.x - cx) / (b.w * .6)) ** 2 + ((p.y - cy) / (b.h * .62)) ** 2 < 1; };
-  const onBall = p => Math.hypot(p.x - ball.x, p.y - (desk - ball.y - br())) < br() * 1.7;
-  const onPlant = p => Math.abs(p.x - plantX()) < R * .7 && p.y > desk - R * (1.1 + .17 * B.leaves) && p.y < desk + R * .2;
-  const onGlass = p => glass.lift < .1 && Math.abs(p.x - glassX()) < R * .45 && p.y > desk - R * .85 && p.y < desk + R * .2;
-  function lookAt(p) { b.tlx = clamp((p.x - b.x) / (W * .25), -1, 1); b.tly = clamp((p.y - (desk - b.y - b.h * .6)) / (H * .3), -1, 1); b.lookAt = T + 1.6; }
-
-  cv.addEventListener('pointerdown', e => {
-    const p = local(e); lookAt(p); b.curious = T + 1.4; b.cx = p.x;
-    const target = onBall(p) ? 'ball' : onBody(p) ? 'body' : onPlant(p) ? 'plant' : onGlass(p) ? 'glass' : null;
-    wake();
-    if (target === 'body' || target === 'ball') { e.stopPropagation(); try { cv.setPointerCapture(e.pointerId); } catch {} }   // no page swipe from these
-    ptr = { id: e.pointerId, x0: p.x, y0: p.y, t0: T, target, mode: 'tap', path: 0, last: p, hist: [{ ...p, t: T }] };
-  });
-  cv.addEventListener('pointermove', e => {
-    const p = local(e);
-    if (!ptr || e.pointerId !== ptr.id) { if (e.pointerType === 'mouse' && !b.sleep) { lookAt(p); b.curious = T + .6; b.cx = p.x; } return; }
-    lookAt(p); b.cx = p.x; b.curious = T + 1;
-    const prev = ptr.last; ptr.path += Math.hypot(p.x - prev.x, p.y - prev.y); ptr.last = p;
-    ptr.hist.push({ ...p, t: T }); if (ptr.hist.length > 10) ptr.hist.shift();
-    const far = Math.hypot(p.x - ptr.x0, p.y - ptr.y0);
-    if (ptr.target === 'body') {
-      if (ptr.mode === 'tap' && far > 12 * D) {
-        const dx = p.x - ptr.x0, dy = p.y - ptr.y0, fast = far / Math.max(.016, T - ptr.t0) > R * 10;
-        ptr.mode = dy < -Math.abs(dx) * .8 || (fast && dy < 0) || !onBody(p) ? 'grab' : 'pet';   // lifting it (or a quick pull up) picks it up
+  /* ================= Ember: a little flame spirit ================= */
+  const ember = (() => {
+    const P = [], S = [];   // flame particles, loose sparks
+    const e = { x: 0, y: 0, vx: 0, vy: 0, held: false, tx: null, flare: 0, burst: 0, happy: 0, lx: 0, ly: 0, tlx: 0, tly: 0, lookAt: 0, blinkT: -9, blinkAt: 2, acc: 0, nextPop: 4, size: 1 };
+    let hot, mid, cool, spark, ash;
+    const base = () => ({ x: e.tx ?? W * (.5 + .16 * Math.sin(T * .09)), y: H * .8 });
+    function enter() {
+      e.x = base().x; e.y = H * .8; e.vx = e.vy = 0; P.length = S.length = 0;
+      hot = glow('e-hot', 255, 236, 190, .3); mid = glow('e-mid', 255, 140, 50, .2); cool = glow('e-cool', 190, 50, 25, .15); spark = glow('e-spark', 255, 190, 110, .3); ash = glow('e-ash', 255, 120, 60, .25);
+    }
+    const s = () => U * (1 + .25 * bk) * e.size;
+    function hit(p) { return Math.hypot(p.x - e.x, (p.y - (e.y - s() * .55)) * 1.2) < s() * .85; }
+    function pop(n, spd = 1) {
+      for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + rand(-1.1, 1.1) * (spd > 1.5 ? 2.6 : 1); S.push({ x: e.x + rand(-.2, .2) * U, y: e.y - s() * .8, vx: Math.cos(a) * U * rand(2, 5) * spd, vy: Math.sin(a) * U * rand(2, 5) * spd, age: 0, life: rand(.6, 1.3) }); }
+    }
+    function update(dt) {
+      const k = showK(), b = base();
+      e.flare = Math.max(0, e.flare - dt * 1.4); e.burst = Math.max(0, e.burst - dt * 1.3); e.size += ((1 - .55 * e.burst) - e.size) * ek(10, dt);
+      if (show && T - show.t0 < SHOW_IN) e.flare = Math.max(e.flare, .45 * (1 - (T - show.t0) / SHOW_IN));   // throwing its sparks up
+      if (e.held && ptr) { e.vx = (ptr.x - e.x) * 14; e.vy = (ptr.y + s() * .45 - e.y) * 14; }
+      else {
+        e.vx += ((b.x - e.x) * 6 - e.vx * 3.2) * dt; e.vy += ((b.y - Math.sin(T * 1.3) * U * .06 - e.y) * 7 - e.vy * 3.4) * dt;
+        if (e.tx !== null && Math.abs(e.tx - e.x) < U * .2 && Math.abs(e.vx) < U * .5 && T - e.txAt > 8) e.tx = null;
       }
-      if (ptr.mode === 'breathe' && far > R * .8) { endBreath(); ptr.mode = 'grab'; }
-      if (ptr.mode === 'pet') {
-        if (!onBody(p) && Math.hypot(p.x - b.x, p.y - (desk - b.h / 2)) > b.w * .75) ptr.mode = 'grab';
+      e.x += e.vx * dt; e.y += e.vy * dt;
+      e.x = clamp(e.x, U, W - U); e.y = clamp(e.y, U * 1.2, H * .88);
+      // the flame: particles rise from its base, drawn toward its middle, licked by a little turbulence
+      const quiet = 1 - .6 * rest, rate = (190 + 420 * e.flare + 140 * bk) * quiet * (1 - .35 * k);
+      e.acc += rate * dt;
+      while (e.acc > 1) {
+        e.acc--;
+        const a = rand(0, TAU), r = Math.sqrt(Math.random()) * s() * .4;
+        P.push({ x: e.x + Math.cos(a) * r * 1.15, y: e.y - s() * .18 + Math.sin(a) * r * .45, vx: rand(-.35, .35) * U - e.vx * .12, vy: -rand(1.5, 2.5) * U * (1 + e.flare * .7 + bk * .3) * (1 - .45 * rest) - e.vy * .1,
+          age: 0, life: rand(.5, .9) * (1 + e.flare * .35) * (1 - .3 * rest), sz: rand(.3, .45), seed: rand(0, 99) });
+      }
+      for (let i = P.length - 1; i >= 0; i--) {
+        const p = P[i]; p.age += dt; if (p.age > p.life) { P.splice(i, 1); continue; }
+        const ax = (e.x - p.x) * 3.2 + Math.sin(p.y / (U * .35) + T * 6 + p.seed) * U * 2.6;
+        p.vx = (p.vx + ax * dt) * Math.pow(.35, dt); p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+      for (let i = S.length - 1; i >= 0; i--) {
+        const p = S[i]; p.age += dt; if (p.age > p.life) { S.splice(i, 1); continue; }
+        p.vy += U * 3 * dt; p.vx *= Math.pow(.5, dt); p.x += p.vx * dt + Math.sin(T * 9 + i) * U * .3 * dt; p.y += p.vy * dt;
+      }
+      if (T > e.nextPop && !reduce) { e.nextPop = T + rand(5, 14) * (1 + rest * 2); pop(Math.round(rand(2, 5)), .8); if (rest < .5) blip(rand(1800, 2600), rand(900, 1400), .02, .006, 'triangle'); }   // a crackle
+      // eyes
+      if (T > e.lookAt) { if (show) { e.tlx = 0; e.tly = -1; } else if (Math.random() < dt * .5) { e.tlx = rand(-1, 1); e.tly = rand(-.6, .4); } }
+      e.lx += (e.tlx - e.lx) * ek(16, dt); e.ly += (e.tly - e.ly) * ek(16, dt);
+      if (T > e.blinkAt) { e.blinkT = T; e.blinkAt = T + (Math.random() < .2 ? .3 : rand(2.5, 6)); }
+    }
+    function form(sh) {   // the words, as sparks thrown up out of the flame
+      const t = textPoints(sh.text, sh.kind === 'time' ? 620 : 700, W / 2, sh.cy, sh.maxW, sh.size, sh.kind === 'time' ? 500 : 500);
+      t.pts.forEach(p => { p.sx = rand(-.25, .25) * U; p.cxo = rand(-1, 1) * W * .12; p.cyo = rand(.05, .22) * H; p.tw = rand(0, TAU); });
+      return t;
+    }
+    function drawWords() {
+      const d = mine(); if (!d) return;
+      const r = d.step * 1.05;
+      for (const p of d.pts) {
+        const k = formK(p.dl); if (k <= 0) continue;
+        const sx = e.x + p.sx, sy = e.y - s() * .8, cxp = (sx + p.x) / 2 + p.cxo, cyp = Math.min(sy, p.y) - p.cyo;
+        const px = bez(sx, cxp, p.x, k), py = bez(sy, cyp, p.y, k);
+        const tw = .78 + .22 * Math.sin(T * 5 + p.tw), a = Math.min(1, k * 3) * tw;
+        stamp(spark, px, py, r * (1.5 - .3 * k), a * .7);
+        stamp(hot, px, py, r * .55, a);
+      }
+    }
+    function draw() {
+      x.globalCompositeOperation = 'lighter';
+      const sz = s(), dimmer = 1 - .45 * rest;
+      // warm light on the "floor" under it
+      stamp(ash, e.x, e.y + sz * .1, sz * 2.4, .1 * dimmer, .25);
+      for (const p of P) {
+        const k = p.age / p.life, r = sz * p.sz * (1 - k * .65), a = (k < .12 ? k / .12 : 1) * Math.pow(1 - k, 1.3);
+        stamp(k < .22 ? hot : k < .55 ? mid : cool, p.x, p.y, r, a * .5 * dimmer);
+      }
+      stamp(hot, e.x, e.y - sz * .42, sz * .95 * (1 + .15 * e.flare), .75 * dimmer);   // its bright heart
+      stamp(mid, e.x, e.y - sz * .35, sz * 1.5, .35 * dimmer);
+      for (const p of S) { const k = p.age / p.life; stamp(spark, p.x, p.y, U * .07, (1 - k) * .9); }
+      drawWords();
+      // the face: dark on the bright heart
+      x.globalCompositeOperation = 'source-over';
+      const fx = e.x + e.lx * sz * .1, fy = e.y - sz * .5 + e.ly * sz * .07, ew = sz * .1, eh = sz * .17;
+      const blink = (() => { const q = (T - e.blinkT) / .16; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
+      const asleep = rest > .7 || breath, happy = T < e.happy;
+      x.fillStyle = 'rgba(40,12,2,.88)'; x.strokeStyle = 'rgba(40,12,2,.88)'; x.lineCap = 'round'; x.lineWidth = ew * .5;
+      for (const sd of [-1, 1]) {
+        const cx = fx + sd * sz * .17;
+        if (happy) { x.beginPath(); x.arc(cx, fy + ew * .5, ew * .8, 1.2 * Math.PI, 1.8 * Math.PI); x.stroke(); }
+        else if (asleep) { x.beginPath(); x.arc(cx, fy - ew * .3, ew * .7, .2 * Math.PI, .8 * Math.PI); x.stroke(); }
         else {
-          b.petPath += Math.hypot(p.x - prev.x, p.y - prev.y); b.lv += (p.x - prev.x) / (R * 6);   // it leans into your hand
-          if (T < b.grumpy) { b.grumpy = 0; say('…ok, fine', 1.4); }
-          if (T > b.shy) happy(1);
-          b.walkTo = null; b.petTime += Math.min(.05, T - (ptr.moveT ?? T)); ptr.moveT = T;
-          if (b.petPath > R * 1.6) { b.petPath = 0; const h = head(); emit('heart', h.x, h.y, 1); B.bond++; blip(rand(170, 210), rand(150, 180), .18, .02, 'triangle'); }
-          if (b.petTime > 3.5 && T > b.shy) { b.shy = T + 3; b.petTime = 0; say(pick(['hehe… stop', 'ok ok!', 'you’re silly']), 1.6); }
+          const h = eh * (1 - blink * .9) * (1 + .2 * e.flare);
+          x.beginPath(); x.ellipse(cx, fy, ew / 2, h / 2, 0, 0, TAU); x.fill();
+          if (h > eh * .5) { x.fillStyle = 'rgba(255,250,235,.9)'; x.beginPath(); x.arc(cx + ew * .12 + e.lx * ew * .1, fy - h * .2, ew * .14, 0, TAU); x.fill(); x.fillStyle = 'rgba(40,12,2,.88)'; }
         }
       }
-      if (ptr.mode === 'grab' && !b.held) { b.held = true; b.task = null; b.walkTo = null; b.breath = null; b.prep = null; b.sv -= 1.5; b.grabT = T; maybe(.5, pick(['whoa!', 'eep!', 'up?']), 1); }
-    } else if (ptr.target === 'ball' && far > 6 * D) ball.held = true;
+      if (e.flare > .3 || happy) { x.beginPath(); x.ellipse(fx, fy + eh * .7, ew * (happy ? .45 : .3), ew * (happy ? .3 : .38) * (happy ? 1 : e.flare), 0, 0, happy ? Math.PI : TAU); x.fill(); }
+    }
+    return {
+      enter, update, draw, hit, form,
+      tap() { e.flare = 1; e.happy = T + .9; pop(10, 1.2); blip(rand(500, 650), rand(900, 1100), .08, .02); },
+      dbl() { e.burst = 1; pop(40, 2); blip(300, 900, .25, .025, 'triangle'); e.happy = T + 1.6; },
+      tapEmpty(p) { e.tx = clamp(p.x, U, W - U); e.txAt = T; e.tlx = Math.sign(p.x - e.x); e.lookAt = T + 1.2; },
+      grab() { e.held = true; e.flare = .6; },
+      release(vx, vy) { e.held = false; e.vx = vx; e.vy = vy; if (Math.hypot(vx, vy) > U * 10) { pop(14, 1.5); e.happy = T + 1.2; } },
+      look(p) { e.tlx = clamp((p.x - e.x) / (W * .25), -1, 1); e.tly = clamp((p.y - e.y) / (H * .3), -1, 1); e.lookAt = T + 1.5; },
+    };
+  })();
+
+  /* ================= Swarm: a cloud of fireflies with two bright eyes ================= */
+  const swarm = (() => {
+    const N = 460, F = [];
+    const C = { x: 0, y: 0, tx: null, txAt: 0 }, eye = { lx: 0, ly: 0, tlx: 0, tly: 0, lookAt: 0, blinkT: -9, blinkAt: 2, happy: 0 };
+    let shape = 'cloud', shapeAt = 0, glowS, core, eyeS;
+    function enter() {
+      C.x = W * .5; C.y = H * .62; shape = 'cloud'; shapeAt = T + 25;
+      glowS = glow('s-glow', 200, 255, 120, .18); core = glow('s-core', 250, 255, 210, .4); eyeS = glow('s-eye', 255, 255, 235, .45);
+      if (!F.length) for (let i = 0; i < N; i++) F.push({ gx: gauss() * .55, gy: gauss() * .55, fr: Math.random(), ph: rand(0, TAU), f: rand(1.2, 3.4), k: rand(3, 7), c: rand(2.6, 4), x: 0, y: 0, vx: 0, vy: 0 });
+      F.forEach(f => { f.x = C.x + f.gx * U * 1.5; f.y = C.y + f.gy * U; f.vx = f.vy = 0; });
+    }
+    const center = () => ({ x: C.tx ?? W * (.5 + .2 * Math.sin(T * .06)), y: H * (.62 + .05 * Math.sin(T * .1)) });
+    function home(f, i) {
+      const sc = 1 + .35 * bk - .3 * rest;
+      if (shape === 'ring') { const a = i / N * TAU + T * .18, r = U * (1.7 + f.gx * .08) * sc; return { x: C.x + Math.cos(a) * r, y: C.y + Math.sin(a) * r * .6 }; }
+      if (shape === 'spiral') { const q = i / N, a = q * TAU * 2.3 + T * .25 + (i % 2) * Math.PI, r = U * (.15 + 2 * q) * sc; return { x: C.x + Math.cos(a) * r + f.gx * U * .1, y: C.y + Math.sin(a) * r * .5 + f.gy * U * .1 }; }
+      if (shape === 'heart') { const t = i / N * TAU, m = (.45 + .55 * Math.sqrt(f.fr)) * U * .1 * sc; return { x: C.x + 16 * Math.pow(Math.sin(t), 3) * m, y: C.y - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * m - U * .2 }; }
+      if (shape === 'wave') { const q = i / N; return { x: C.x + (q - .5) * U * 6 * sc, y: C.y + Math.sin(q * TAU * 1.5 + T * 1.4) * U * .55 + f.gy * U * .12 }; }
+      return { x: C.x + f.gx * U * 1.7 * sc + Math.sin(T * .7 + f.ph) * U * .14, y: C.y + f.gy * U * .95 * sc + Math.cos(T * .6 + f.ph) * U * .12 };   // the cloud
+    }
+    function update(dt) {
+      const c = center(); C.x += (c.x - C.x) * ek(ptr && ptr.grab ? 6 : 1.2, dt); C.y += (c.y - C.y) * ek(1.2, dt);
+      if (ptr && ptr.grab) { C.tx = ptr.x; C.txAt = T; C.y += (ptr.y - C.y) * ek(5, dt); }
+      if (C.tx !== null && T - C.txAt > 10) C.tx = null;
+      if (!show && T > shapeAt && !breath) {
+        if (shape === 'cloud') { shape = pick(['ring', 'spiral', 'heart', 'wave']); shapeAt = T + 9; }
+        else { shape = 'cloud'; shapeAt = T + rand(22, 40); }
+      }
+      const d = mine();
+      for (let i = 0; i < N; i++) {
+        const f = F[i]; let t = home(f, i);
+        if (d) { const k = formK(d.pts[i].dl); if (k > 0) t = { x: lerp(t.x, d.pts[i].x, k), y: lerp(t.y, d.pts[i].y, k) }; }
+        let ax = (t.x - f.x) * f.k * (d ? 2.2 : 1) - f.vx * f.c, ay = (t.y - f.y) * f.k * (d ? 2.2 : 1) - f.vy * f.c;
+        ax += Math.sin(T * 1.3 + f.ph * 3) * U * .6; ay += Math.cos(T * 1.1 + f.ph * 2) * U * .6;
+        if (ptr && !d) {   // they swirl round a finger
+          const dx = f.x - ptr.x, dy = f.y - ptr.y, dd = Math.hypot(dx, dy) + 1, fall = Math.exp(-dd / (U * 1.6));
+          ax += (-dy / dd) * U * 26 * fall - dx / dd * U * 6 * fall; ay += (dx / dd) * U * 26 * fall - dy / dd * U * 6 * fall;
+        }
+        f.vx += ax * dt; f.vy += ay * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+      }
+      if (T > eye.lookAt && Math.random() < dt * .5) { eye.tlx = rand(-1, 1); eye.tly = rand(-.5, .5); }
+      eye.lx += (eye.tlx - eye.lx) * ek(12, dt); eye.ly += (eye.tly - eye.ly) * ek(12, dt);
+      if (T > eye.blinkAt) { eye.blinkT = T; eye.blinkAt = T + (Math.random() < .25 ? .35 : rand(2, 5.5)); }
+    }
+    function form(sh) { return textPoints(sh.text, N, W / 2, sh.cy, sh.maxW, sh.size, 500); }
+    function draw() {
+      x.globalCompositeOperation = 'lighter';
+      const k = showK(), dim = 1 - .55 * rest, together = bk > 0 ? .45 + .55 * bk : 0;
+      for (let i = 0; i < N; i++) {
+        const f = F[i], fl = Math.pow(Math.max(0, Math.sin(T * f.f + f.ph)), 3), base = together ? together : .22 + .78 * fl;
+        const b = lerp(base, .8 + .2 * Math.sin(T * 4 + f.ph), k) * dim * (rest > .5 && f.fr > .3 ? 1 - (rest - .5) * 1.6 : 1);
+        stamp(glowS, f.x, f.y, U * .2, b * .35);
+        stamp(core, f.x, f.y, U * .045, b);
+      }
+      // the eyes, in the middle of the cloud; they hide while it shows the words or makes a shape
+      const ea = (1 - k) * (shape === 'cloud' ? 1 : 0) * (1 - .6 * rest);
+      eye.a = (eye.a ?? 1) + (ea - (eye.a ?? 1)) * .08;
+      if (eye.a > .02) {
+        const blink = (() => { const q = (T - eye.blinkT) / .18; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
+        const closed = rest > .7 || breath, happy = T < eye.happy;
+        for (const sd of [-1, 1]) {
+          const ex = C.x + sd * U * .32 + eye.lx * U * .12, ey = C.y - U * .05 + eye.ly * U * .08;
+          if (closed || happy) {
+            x.globalCompositeOperation = 'source-over'; x.globalAlpha = eye.a * .9; x.strokeStyle = 'rgb(250,255,215)'; x.lineWidth = U * .05; x.lineCap = 'round';
+            x.beginPath(); if (happy) x.arc(ex, ey + U * .06, U * .09, 1.2 * Math.PI, 1.8 * Math.PI); else x.arc(ex, ey - U * .04, U * .08, .2 * Math.PI, .8 * Math.PI); x.stroke();
+            x.globalCompositeOperation = 'lighter';
+          } else {
+            stamp(eyeS, ex, ey, U * .2, eye.a * .45, 1.25 * (1 - blink * .9));
+            stamp(eyeS, ex, ey, U * .07, eye.a, 1.6 * (1 - blink * .9));
+          }
+        }
+      }
+      x.globalCompositeOperation = 'source-over';
+    }
+    return {
+      enter, update, draw, form,
+      hit(p) { return Math.hypot((p.x - C.x) / 2, p.y - C.y) < U * 1.1; },
+      tap(p) { for (const f of F) { const dx = f.x - p.x, dy = f.y - p.y, dd = Math.hypot(dx, dy) + 1, fall = Math.exp(-dd / (U * 1.4)); f.vx += dx / dd * U * 16 * fall; f.vy += dy / dd * U * 16 * fall; } eye.happy = T + 1; blip(rand(900, 1200), rand(1400, 1800), .1, .012); },
+      dbl() { shape = 'heart'; shapeAt = T + 6; eye.happy = T + 2; blip(600, 1200, .3, .015); },
+      tapEmpty(p) { C.tx = p.x; C.txAt = T; this.tap(p); },
+      grab() {}, release() {},
+      look(p) { eye.tlx = clamp((p.x - C.x) / (W * .25), -1, 1); eye.tly = clamp((p.y - C.y) / (H * .3), -1, 1); eye.lookAt = T + 1.5; },
+    };
+  })();
+
+  /* ================= Mercury: a drop of liquid chrome (WebGL metaballs) ================= */
+  const mercury = (() => {
+    const NB = 12, NQ = 168, MAXB = NB + NQ;
+    const REST = [[0, -.62, .6], [-.55, -.45, .47], [.55, -.45, .47], [-.92, -.28, .34], [.92, -.28, .34], [-.32, -.95, .44], [.32, -.95, .44], [0, -1.18, .36], [-.3, -.26, .4], [.3, -.26, .4], [0, -.3, .42], [0, -.85, .5]];
+    const Bs = REST.map(r => ({ ox: r[0], oy: r[1], r: r[2], x: 0, y: 0, vx: 0, vy: 0, free: false, freeT: 0 }));
+    const C = { x: 0, y: 0, vx: 0, vy: 0, s: 1, sv: 0, held: false, grabbed: -1, tx: null, txAt: 0, lx: 0, ly: 0, tlx: 0, tly: 0, lookAt: 0, blinkT: -9, blinkAt: 2, happy: 0, nextIdea: 3 };
+    let gl = null, prog = null, uB, uRes, uAcc, uT, ok = null;
+    const buf = new Float32Array(MAXB * 3);
+    const floor = () => H * .84;
+    function initGL() {
+      if (ok !== null) return ok;
+      try {
+        gl = gcv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
+        if (!gl) return ok = false;
+        const vs = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+        const fs = `precision highp float;
+          uniform vec2 u_res;uniform vec3 u_b[${MAXB}];uniform vec3 u_acc;uniform float u_t;
+          void main(){
+            vec2 p=vec2(gl_FragCoord.x,u_res.y-gl_FragCoord.y);
+            float f=0.;vec2 g=vec2(0.);
+            for(int i=0;i<${MAXB};i++){vec3 b=u_b[i];if(b.z<.5)continue;vec2 d=p-b.xy;float sr=b.z*b.z*2.2;float q=dot(d,d)/sr;if(q>=1.)continue;float w=1.-q;f+=w*w*w;g+=-6.*w*w/sr*d;}
+            const float TH=.25;
+            if(f<TH*.5)discard;
+            float gn=max(length(g),1e-5);
+            float a=smoothstep(-1.,1.,(f-TH)/gn);
+            if(a<=0.)discard;
+            vec2 n2=-g/gn;
+            float h=smoothstep(0.,.9,f-TH);
+            vec3 n=normalize(vec3(n2*(1.-h)*1.3,h*.9+.15));
+            vec3 r=reflect(vec3(0.,0.,-1.),n);
+            float up=-r.y;
+            vec3 env=mix(vec3(.1,.1,.12),vec3(1.,1.,1.04),smoothstep(-.4,.45,up));
+            env=mix(env,u_acc*.5+.05,smoothstep(-.2,-.8,up));
+            env*=.8+.2*smoothstep(-.6,.6,r.x);
+            env+=vec3(1.)*smoothstep(.93,.99,dot(r,normalize(vec3(-.4,-.7,.6))))*.9;
+            env+=vec3(1.)*pow(max(0.,dot(r,normalize(vec3(.6,-.3,.7)))),40.)*.5;
+            gl_FragColor=vec4(env*a,a);
+          }`;
+        const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+        prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+        gl.useProgram(prog);
+        const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        uB = gl.getUniformLocation(prog, 'u_b'); uRes = gl.getUniformLocation(prog, 'u_res'); uAcc = gl.getUniformLocation(prog, 'u_acc'); uT = gl.getUniformLocation(prog, 'u_t');
+        return ok = true;
+      } catch (err) { console.warn('mercury: ' + (err && err.message || err)); return ok = false; }
+    }
+    function enter() {
+      initGL();
+      C.x = W * .5; C.y = floor(); C.vx = C.vy = 0; C.s = 1; C.sv = 0;
+      Bs.forEach(b => { b.x = C.x + b.ox * U; b.y = C.y + b.oy * U; b.vx = b.vy = 0; b.free = false; });
+    }
+    const scale = () => (1 + .22 * bk) * (1 - .22 * showK());
+    function update(dt) {
+      const n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n, G = U * 26, fl = floor();
+      if (!C.held && !breath && !show && T > C.nextIdea && !reduce) {   // a liquid's idle life: wobble, hop, roll, drip
+        C.nextIdea = T + rand(3, 8) * (1 + rest * 2);
+        const r = Math.random();
+        if (rest > .6) C.sv -= .8;
+        else if (r < .3) C.sv -= 2.5;
+        else if (r < .5 && C.y >= fl - 1) { C.vy = -U * rand(7, 9); C.sv += 2; }
+        else if (r < .75) { C.tx = clamp(C.x + rand(-1, 1) * W * .3, W * .2, W * .8); C.txAt = T; }
+        else { const b = Bs[3 + Math.floor(rand(0, 2))]; b.free = true; b.freeT = T; b.vx = (b.ox > 0 ? 1 : -1) * U * 3; b.vy = -U * 2; }
+        C.tlx = rand(-1, 1); C.tly = rand(-.4, .4); C.lookAt = T + 1.5;
+      }
+      if (C.tx !== null && (Math.abs(C.tx - C.x) < U * .15 || T - C.txAt > 6)) C.tx = null;
+      for (let i = 0; i < n; i++) {
+        if (C.held && ptr) { C.vx = (ptr.x - C.x) * 10; C.vy = (ptr.y + U * .6 - C.y) * 10; C.x += C.vx * h; C.y += C.vy * h; }
+        else {
+          C.vy += G * h; if (C.tx !== null && C.y >= fl - 1) C.vx += ((C.tx - C.x) * 4 - C.vx * 2.5) * h;
+          C.x += C.vx * h; C.y += C.vy * h;
+          if (C.y > fl) { const hit = C.vy; C.y = fl; C.sv -= Math.min(6, hit / U * .25); C.vy = hit > U * 6 ? -hit * .25 : 0; C.vx *= Math.pow(.2, h * 10); }
+          if (C.y >= fl - .5 && C.tx === null) C.vx *= Math.pow(.05, h);
+        }
+        if (C.x < U * 1.1) { C.x = U * 1.1; C.vx = Math.abs(C.vx) * .4; C.sv -= .5; }
+        if (C.x > W - U * 1.1) { C.x = W - U * 1.1; C.vx = -Math.abs(C.vx) * .4; C.sv -= .5; }
+        const stretch = C.held ? .15 : clamp(Math.abs(C.vy) / (U * 50), 0, .15);
+        C.sv += ((1 + stretch - C.s) * 200 - C.sv * 8) * h; C.s = clamp(C.s + C.sv * h, .6, 1.5);
+        const sx = 1 / Math.sqrt(C.s), sy = C.s, sc = scale();
+        Bs.forEach((b, j) => {
+          const tx = C.x + b.ox * U * sx * sc, ty = C.y + b.oy * U * sy * sc;
+          if (b.free) {
+            const since = T - b.freeT;
+            if (since < .9) { b.vy += G * h; b.x += b.vx * h; b.y += b.vy * h; if (b.y > fl - b.r * U * .5) { b.y = fl - b.r * U * .5; b.vy = -Math.abs(b.vy) * .4; b.vx *= .8; } if (b.x < U * .3 || b.x > W - U * .3) b.vx *= -.6; }
+            else { const k = Math.min(1, (since - .9) / .6) * 90; b.vx += ((tx - b.x) * k - b.vx * 8) * h; b.vy += ((ty - b.y) * k - b.vy * 8) * h; b.x += b.vx * h; b.y += b.vy * h; if (since > 2.2) b.free = false; }
+          } else if (C.held && j === C.grabbed && ptr) { b.x += (ptr.x - b.x) * Math.min(1, h * 30); b.y += (ptr.y - b.y) * Math.min(1, h * 30); }
+          else { b.vx += ((tx - b.x) * 130 - b.vx * 9) * h; b.vy += ((ty - b.y) * 130 - b.vy * 9) * h; b.x += b.vx * h; b.y += b.vy * h; }
+        });
+      }
+      if (T > C.lookAt && show) { C.tlx = 0; C.tly = -1; }
+      C.lx += (C.tlx - C.lx) * ek(14, dt); C.ly += (C.tly - C.ly) * ek(14, dt);
+      if (T > C.blinkAt) { C.blinkT = T; C.blinkAt = T + (Math.random() < .2 ? .3 : rand(2.5, 6)); }
+    }
+    function form(sh) {
+      if (sh.kind === 'time') {
+        const t = textPoints(sh.text, NQ, W / 2, sh.cy, sh.maxW, sh.size, 600);
+        t.r = t.step * .9; t.pts.forEach(p => { p.cxo = rand(-1, 1) * W * .1; p.cyo = rand(.05, .2) * H; }); return t;
+      }
+      // a task: the liquid draws itself out into a long bar, and the words are engraved on it
+      x.font = `500 ${sh.size}px ${FONT}`;
+      const tw = Math.min(sh.maxW, x.measureText(sh.text).width), L = tw + sh.size * 1.1, rows = 2, per = NQ / rows, pts = [];
+      for (let rI = 0; rI < rows; rI++) for (let i = 0; i < per; i++) pts.push({ x: W / 2 - L / 2 + (i + .5) / per * L, y: sh.cy + (rI - .5) * sh.size * .42, dl: i / per * .5, cxo: rand(-1, 1) * W * .1, cyo: rand(.05, .2) * H });
+      return { pts, r: sh.size * .42, step: L / per, bar: true, tw, L };
+    }
+    function draw() {
+      if (!initGL()) return;
+      const sc = gcv.width / W, sk = scale();
+      if (gcv.width !== Math.round(W * .62) || gcv.height !== Math.round(H * .62)) { gcv.width = Math.round(W * .62); gcv.height = Math.round(H * .62); }
+      const g = gcv.width / W;
+      Bs.forEach((b, i) => { buf[i * 3] = b.x * g; buf[i * 3 + 1] = b.y * g; buf[i * 3 + 2] = b.r * U * g * (b.free ? .75 : sk); });
+      const d = mine();
+      for (let i = 0; i < NQ; i++) {
+        const o = (NB + i) * 3;
+        if (!d) { buf[o + 2] = 0; continue; }
+        const p = d.pts[i], k = formK(p.dl);
+        if (k <= 0) { buf[o + 2] = 0; continue; }
+        const sx = C.x, sy = C.y - U * .7, cxp = (sx + p.x) / 2 + p.cxo, cyp = Math.min(sy, p.y) - p.cyo;
+        buf[o] = bez(sx, cxp, p.x, k) * g; buf[o + 1] = bez(sy, cyp, p.y, k) * g;
+        buf[o + 2] = d.r * g * sstep(0, .35, k) * (1 + .06 * Math.sin(T * 3 + i));
+      }
+      gl.viewport(0, 0, gcv.width, gcv.height);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform2f(uRes, gcv.width, gcv.height); gl.uniform3fv(uB, buf);
+      const a = rgbOf(acc); gl.uniform3f(uAcc, a[0] / 255, a[1] / 255, a[2] / 255); gl.uniform1f(uT, T);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      void sc;
+      // a task's words, engraved on the bar
+      if (d && d.bar) {
+        const k = sstep(.55, 1, showK());
+        if (k > .01) { x.globalAlpha = k * .9; x.fillStyle = '#0a0a0c'; x.font = `500 ${show.size * .62}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(show.text, W / 2, show.cy + show.size * .02, d.tw * .9); x.globalAlpha = 1; }
+      }
+      // the face, on the chrome
+      const sy = C.s * sk, fx = C.x + C.lx * U * .14, fy = C.y - U * .72 * sy + C.ly * U * .08;
+      const blink = (() => { const q = (T - C.blinkT) / .15; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
+      const closed = rest > .7 || breath, happy = T < C.happy, fa = 1 - showK() * .6;
+      x.globalAlpha = fa; x.fillStyle = '#060607'; x.strokeStyle = '#060607'; x.lineWidth = U * .07; x.lineCap = 'round';
+      for (const sd of [-1, 1]) {
+        const ex = fx + sd * U * .3;
+        if (closed) { x.beginPath(); x.arc(ex, fy - U * .04, U * .08, .2 * Math.PI, .8 * Math.PI); x.stroke(); }
+        else if (happy) { x.beginPath(); x.arc(ex, fy + U * .06, U * .09, 1.2 * Math.PI, 1.8 * Math.PI); x.stroke(); }
+        else {
+          const hh = U * .2 * (1 - blink * .92);
+          x.beginPath(); x.ellipse(ex, fy, U * .075, hh / 2, 0, 0, TAU); x.fill();
+          if (hh > U * .1) { x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.arc(ex + U * .025, fy - hh * .22, U * .025, 0, TAU); x.fill(); x.fillStyle = '#060607'; }
+        }
+      }
+      x.globalAlpha = 1;
+    }
+    function nearest(p) { let bi = 0, bd = 1e9; Bs.forEach((b, i) => { const dd = Math.hypot(b.x - p.x, b.y - p.y); if (dd < bd) { bd = dd; bi = i; } }); return bi; }
+    return {
+      enter, update, draw, form, get ok() { return initGL(); },
+      hit(p) { return Math.hypot((p.x - C.x) / 1.15, p.y - (C.y - U * .6)) < U * 1.15; },
+      tap(p) {   // it splashes apart and runs back together
+        const outer = [3, 4, 5, 6, 7, 1, 2].sort(() => Math.random() - .5).slice(0, 4);
+        outer.forEach(j => { const b = Bs[j]; b.free = true; b.freeT = T; const a = Math.atan2(b.y - p.y, b.x - p.x); b.vx = Math.cos(a) * U * rand(5, 9); b.vy = Math.sin(a) * U * rand(5, 9) - U * 5; });
+        C.sv -= 2; C.happy = T + 1.2; blip(rand(700, 900), rand(250, 320), .14, .025);
+      },
+      dbl() { if (C.y >= floor() - 1) { C.vy = -U * 12; C.sv += 3; C.happy = T + 1.6; blip(300, 800, .2, .02); } },
+      tapEmpty(p) { C.tx = clamp(p.x, U * 1.2, W - U * 1.2); C.txAt = T; C.tlx = Math.sign(p.x - C.x); C.lookAt = T + 1; },
+      grab(p) { C.held = true; C.grabbed = nearest(p); C.sv -= 1; },
+      release(vx, vy) { C.held = false; C.grabbed = -1; C.vx = vx; C.vy = vy; },
+      look(p) { C.tlx = clamp((p.x - C.x) / (W * .25), -1, 1); C.tly = clamp((p.y - C.y) / (H * .3), -1, 1); C.lookAt = T + 1.5; },
+      show(on) { gcv.style.display = on ? '' : 'none'; },
+    };
+  })();
+
+  /* ================= Fox: an origami fox ================= */
+  const fox = (() => {
+    // folded-paper facets, in units of the fox's height; y up is negative; it faces +x. Each part turns about its pivot.
+    const O1 = '#d9773b', O2 = '#b45a2a', O3 = '#ea965e', C1 = '#f2e6d2', C2 = '#d9c8ac', K1 = '#2c2420', K2 = '#3d322b', BACK = '#efe6d6';
+    const PARTS = {
+      tail: { pv: [-.46, -.06], tris: [[[-.46, -.06], [-.9, -.12], [-.72, -.48], O1], [[-.9, -.12], [-1.12, -.42], [-.72, -.48], O2], [[-1.12, -.42], [-1.02, -.78], [-.72, -.48], O3], [[-1.12, -.42], [-1.22, -.72], [-1.02, -.78], C1]] },
+      body: { pv: [0, 0], tris: [[[-.62, 0], [.04, 0], [-.3, -.72], O2], [[-.3, -.72], [.04, 0], [.2, -.98], O1], [[.04, 0], [.46, 0], [.2, -.98], C1], [[.46, 0], [.2, -.98], [.4, -.58], C2], [[-.55, 0], [-.12, 0], [-.34, -.16], K2], [[.12, 0], [.25, 0], [.2, -.56], K1], [[.3, 0], [.43, 0], [.36, -.48], K2]] },
+      head: { pv: [.22, -.94], tris: [[[-.2, -.1], [.1, .07], [.08, -.3], O2], [[.08, -.3], [.1, .07], [.5, -.12], O1], [[.1, .07], [.5, -.12], [.22, .14], C1], [[.46, -.16], [.53, -.12], [.48, -.07], K1], [[-.14, -.18], [.02, -.26], [-.1, -.58], O2], [[-.12, -.47], [-.07, -.47], [-.1, -.58], K1], [[0, -.27], [.15, -.31], [.07, -.63], O3], [[.04, -.52], [.1, -.52], [.07, -.63], K1]] },
+    };
+    const f = { x: 0, y: 0, vy: 0, vx: 0, dir: 1, tx: null, crouch: 0, lie: 0, happy: 0, wag: 0, tilt: 0, ttilt: 0, ear: 0, blinkT: -9, blinkAt: 2, lookAt: 0, nextIdea: 3, flip: 0, hearts: [] };
+    const SC = () => U * 1.35 * (1 + .12 * bk);
+    let pieces = null;   // paper triangles while it is the words
+    const floor = () => H * .84;
+    function enter() { f.x = W * .5; f.y = floor(); f.vy = f.vx = 0; f.tx = null; pieces = null; }
+    const airborne = () => f.y < floor() - .5 || f.vy < 0;
+    function hopTo(px) { if (airborne() || f.crouch > 0) return; f.dir = Math.sign(px - f.x) || f.dir; f.hop = { at: T + .16, vx: clamp((px - f.x) * 1.7, -U * 7, U * 7), vy: -U * (6 + Math.min(4, Math.abs(px - f.x) / U)) }; }
+    function update(dt) {
+      const fl = floor();
+      f.lie += ((rest > .6 && !breath ? 1 : 0) - f.lie) * ek(1.5, dt);
+      if (f.hop) { f.crouch = Math.min(1, f.crouch + dt * 8); if (T >= f.hop.at) { f.vx = f.hop.vx; f.vy = f.hop.vy; f.hop = null; } }
+      else f.crouch = Math.max(0, f.crouch - dt * 6);
+      f.vy += U * 26 * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+      if (f.y >= fl) { if (f.vy > U * 3) { f.crouch = Math.min(1, f.vy / (U * 14)); } f.y = fl; f.vy = 0; f.vx = 0; f.flip = 0; }
+      f.x = clamp(f.x, U * 1.6, W - U * 1.6);
+      if (f.flip) f.flip = Math.min(1, f.flip + dt * 1.6);
+      // its mind: watch the finger, hop after it, sit, look about, flick an ear, wag
+      if (ptr && ptr.grab && !airborne() && Math.abs(ptr.x - f.x) > U * 1.2) hopTo(ptr.x);
+      else if (f.tx !== null && !airborne()) { if (Math.abs(f.tx - f.x) < U * .4) f.tx = null; else hopTo(f.x + clamp(f.tx - f.x, -U * 3, U * 3)); }
+      if (T > f.nextIdea && !show && !breath && !reduce) {
+        f.nextIdea = T + rand(3, 8) * (1 + rest * 2);
+        const r = Math.random();
+        if (rest > .6) f.ear = T + .4;
+        else if (r < .25) f.tx = clamp(f.x + rand(-1, 1) * W * .3, W * .2, W * .8);
+        else if (r < .5) { f.ttilt = rand(-.25, .25); f.lookAt = T + 2; }
+        else if (r < .65) f.ear = T + .35;
+        else if (r < .8) f.wag = T + 1.5;
+        else f.dir *= -1;
+      }
+      if (T > f.lookAt) f.ttilt = show ? -.25 : Math.sin(T * .5) * .05;
+      f.tilt += (f.ttilt - f.tilt) * ek(6, dt);
+      if (T > f.blinkAt) { f.blinkT = T; f.blinkAt = T + (Math.random() < .2 ? .3 : rand(2.5, 6)); }
+      for (let i = f.hearts.length - 1; i >= 0; i--) { const h = f.hearts[i]; h.age += dt; h.y -= U * .8 * dt; h.x += Math.sin(h.age * 4) * U * .2 * dt; if (h.age > 1.6) f.hearts.splice(i, 1); }
+    }
+    // a part's triangles in screen space, with its pose for the moment
+    function partTris(name) {
+      const P = PARTS[name], s = SC(), lie = f.lie, cr = f.crouch * .12 + lie * .3, br = Math.sin(T * (lie > .5 ? 1.3 : 2.2)) * .012;
+      let ang = 0, ox = 0, oy = 0;
+      if (name === 'tail') { const wag = T < f.wag || T < f.happy ? Math.sin(T * 14) * .28 : 0; ang = -.08 + Math.sin(T * 1.4) * .1 + wag - lie * .9; }
+      if (name === 'head') { ang = f.tilt + lie * .5 + (airborne() ? -.15 : 0); ox = lie * .2; oy = lie * .42 + cr * .5; }
+      const out = [];
+      const [pvx, pvy] = P.pv;
+      for (const t of P.tris) {
+        const pts = [t[0], t[1], t[2]].map(([px, py], vi) => {
+          let qx = px - pvx, qy = py - pvy;
+          if (name === 'head' && T < f.ear && py < -.4 + pvy && px > -.05) qy += Math.sin((f.ear - T) / .35 * Math.PI) * .05;   // an ear flick
+          const ca = Math.cos(ang), sa = Math.sin(ang); let rx = qx * ca - qy * sa, ry = qx * sa + qy * ca;
+          rx += pvx + ox; ry += pvy + oy;
+          if (name === 'body') ry *= (1 - cr) * (1 + br);
+          else ry = ry * (1 + br) + (name === 'head' ? 0 : 0);
+          if (name !== 'body' && name !== 'head') ry *= (1 - cr * .8);
+          if (name === 'head') ry = ry - (-.94) * cr * 0;
+          return { x: f.x + rx * s * f.dir, y: f.y + ry * s * (name === 'head' ? 1 - cr * .6 : 1) };
+        });
+        out.push({ p: pts, c: t[3] });
+      }
+      return out;
+    }
+    function allTris() { return [...partTris('tail'), ...partTris('body'), ...partTris('head')]; }
+    function drawTri(p, c, a = 1) {
+      x.globalAlpha = a; x.fillStyle = c; x.beginPath(); x.moveTo(p[0].x, p[0].y); x.lineTo(p[1].x, p[1].y); x.lineTo(p[2].x, p[2].y); x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = Math.max(.6, D * .5); x.stroke();
+    }
+    function form(sh) {
+      const n = 150, base = allTris();
+      const extra = n - base.length;
+      let pts, step;
+      if (sh.kind === 'time') { const t = textPoints(sh.text, n, W / 2, sh.cy, sh.maxW, sh.size, 600); pts = t.pts; step = t.step; }
+      else {   // a paper banner of triangles, with the task written on it
+        x.font = `500 ${sh.size}px ${FONT}`;
+        const tw = Math.min(sh.maxW, x.measureText(sh.text).width), L = tw + sh.size * 1.2, hgt = sh.size * 1.25, m = Math.ceil(L / (hgt * .55));
+        pts = []; step = hgt;
+        for (let i = 0; i < n; i++) { const j = i % m; pts.push({ x: W / 2 - L / 2 + (j + .5) / m * L, y: sh.cy, dl: j / m * .5 + Math.random() * .05, up: j % 2, bannerW: L / m, tw }); }
+      }
+      const c = { x: f.x, y: f.y - SC() * .5 };
+      const list = [];
+      for (let i = 0; i < n; i++) {
+        const from = i < base.length ? base[i] : null, to = pts[i];
+        const fromC = from ? { x: (from.p[0].x + from.p[1].x + from.p[2].x) / 3, y: (from.p[0].y + from.p[1].y + from.p[2].y) / 3 } : { x: c.x + rand(-1, 1) * U * .4, y: c.y + rand(-1, 1) * U * .4 };
+        const rel = from ? from.p.map(q => ({ x: q.x - fromC.x, y: q.y - fromC.y })) : null;
+        const color = from ? from.c : pick([O1, O3, C1, C1, O2, C2]);
+        list.push({ fromC, rel, color, to, rot: rand(0, TAU), cxo: rand(-1, 1) * W * .1, cyo: rand(.05, .2) * H, dl: to.dl });
+      }
+      return { list, step, banner: sh.kind === 'task' };
+    }
+    function drawPieces() {
+      const d = show.data, k0 = showK();
+      for (const pc of d.list) {
+        const k = formK(pc.dl);
+        const cxp = (pc.fromC.x + pc.to.x) / 2 + pc.cxo, cyp = Math.min(pc.fromC.y, pc.to.y) - pc.cyo;
+        const cx = bez(pc.fromC.x, cxp, pc.to.x, k), cy = bez(pc.fromC.y, cyp, pc.to.y, k);
+        // its shape: the fox facet folding into a small paper triangle (or a banner segment), turning over on the way
+        let tgt;
+        if (d.banner) { const w = pc.to.bannerW * 1.02, hh = d.step * .5; tgt = pc.to.up ? [{ x: -w, y: hh }, { x: w, y: hh }, { x: 0, y: -hh }] : [{ x: -w, y: -hh }, { x: w, y: -hh }, { x: 0, y: hh }]; }
+        else { const r = d.step * .78; tgt = [0, 1, 2].map(j => ({ x: Math.cos(pc.rot + j * TAU / 3) * r, y: Math.sin(pc.rot + j * TAU / 3) * r })); }
+        const src = pc.rel || tgt.map(q => ({ x: q.x * .05, y: q.y * .05 }));
+        const flip = Math.cos(k * Math.PI * (d.banner ? 2 : 1));
+        const pts = src.map((q, j) => { const qx = lerp(q.x, tgt[j].x, k), qy = lerp(q.y, tgt[j].y, k); return { x: cx + qx * (k > 0 && k < 1 ? Math.abs(flip) * .85 + .15 : 1), y: cy + qy }; });
+        const col = k > 0 && k < 1 && flip < 0 ? BACK : (k >= .99 && !d.banner && !pc.rel ? pc.color : (d.banner && k > .5 ? (pc.to.up ? C1 : C2) : pc.color));
+        drawTri(pts, col, 1);
+      }
+      if (d.banner) {
+        const k = sstep(.6, 1, k0);
+        if (k > .01) { x.globalAlpha = k; x.fillStyle = '#2c2420'; x.font = `500 ${show.size * .62}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(show.text, W / 2, show.cy + show.size * .03, show.data.list[0].to.tw); }
+      }
+      x.globalAlpha = 1;
+    }
+    function draw() {
+      x.globalCompositeOperation = 'source-over';
+      const showing = mine() && mine().list;
+      // a soft shadow under it
+      const air = Math.max(0, (floor() - f.y) / (U * 3));
+      x.globalAlpha = .45 * (1 - Math.min(.7, air)) * (showing ? 1 - showK() : 1); x.fillStyle = '#000';
+      x.beginPath(); x.ellipse(f.x, floor() + D * 2, U * 1.3 * (1 - Math.min(.5, air)), U * .12, 0, 0, TAU); x.fill(); x.globalAlpha = 1;
+      if (showing && T - show.t0 > .02) { drawPieces(); return; }
+      x.save();
+      if (f.flip) { const c = { x: f.x, y: f.y - SC() * .5 }; x.translate(c.x, c.y); x.rotate(f.flip * TAU * f.dir); x.translate(-c.x, -c.y); }
+      for (const t of allTris()) drawTri(t.p, t.c);
+      // the eye: an almond that blinks, curves when it's pleased, and closes when it sleeps
+      const head = PARTS.head, s = SC(), lie = f.lie, cr = f.crouch * .12 + lie * .3;
+      const ang = f.tilt + lie * .5 + (airborne() ? -.15 : 0), qx = .22 - head.pv[0] + .0, qy = -.16;
+      const ex0 = qx * Math.cos(ang) - qy * Math.sin(ang) + head.pv[0] + lie * .2, ey0 = (qx * Math.sin(ang) + qy * Math.cos(ang) + head.pv[1] + lie * .42 + cr * .5) * (1 - cr * .6);
+      const exx = f.x + ex0 * s * f.dir, eyy = f.y + ey0 * s;
+      const blink = (() => { const q = (T - f.blinkT) / .15; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
+      x.fillStyle = K1; x.strokeStyle = K1; x.lineWidth = s * .025; x.lineCap = 'round';
+      if (lie > .6 || breath) { x.beginPath(); x.arc(exx, eyy - s * .02, s * .04, .15 * Math.PI, .85 * Math.PI); x.stroke(); }
+      else if (T < f.happy) { x.beginPath(); x.arc(exx, eyy + s * .03, s * .045, 1.15 * Math.PI, 1.85 * Math.PI); x.stroke(); }
+      else {
+        x.save(); x.translate(exx, eyy); x.rotate(ang * f.dir - .25 * f.dir); x.scale(1, 1 - blink * .9);
+        x.beginPath(); x.ellipse(0, 0, s * .05, s * .028, 0, 0, TAU); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(s * .015 * f.dir, -s * .008, s * .009, 0, TAU); x.fill();
+        x.restore();
+      }
+      x.restore();
+      for (const h of f.hearts) {   // little paper hearts
+        const k = h.age / 1.6, r = U * .1 * (1 + k * .3);
+        x.globalAlpha = Math.min(1, (1 - k) * 2); x.fillStyle = C1; x.beginPath();
+        x.moveTo(h.x, h.y + r); x.lineTo(h.x - r, h.y - r * .1); x.lineTo(h.x - r * .5, h.y - r * .7); x.lineTo(h.x, h.y - r * .3); x.lineTo(h.x + r * .5, h.y - r * .7); x.lineTo(h.x + r, h.y - r * .1); x.closePath(); x.fill();
+      }
+      x.globalAlpha = 1;
+    }
+    return {
+      enter, update, draw, form,
+      hit(p) { return Math.abs(p.x - (f.x - SC() * .25 * f.dir)) < SC() * .85 && p.y > f.y - SC() * 1.6 && p.y < f.y + U * .2; },
+      tap() { f.ear = T + .35; f.happy = T + 1.1; f.ttilt = rand(-.3, .3); f.lookAt = T + 1.5; f.wag = T + 1.2; blip(rand(900, 1100), rand(1300, 1500), .06, .015, 'triangle'); },
+      dbl() { if (!airborne()) { f.vy = -U * 11; f.flip = .001; f.happy = T + 1.8; blip(500, 1100, .25, .02); } },
+      tapEmpty(p) { f.tx = p.x; },
+      grab() {}, release() {},
+      pet(p) { f.happy = T + 1; f.wag = T + 1; f.ttilt = .15 * f.dir; f.lookAt = T + 1; if (Math.random() < .08) f.hearts.push({ x: f.x + SC() * .2 * f.dir, y: f.y - SC() * 1.3, age: 0 }); },
+      look(p) { if (Math.abs(p.x - f.x) > U && Math.sign(p.x - f.x) !== f.dir && !airborne() && Math.random() < .5) f.dir *= -1; f.ttilt = clamp((p.y - (f.y - SC())) / (H * .6), -.35, .35); f.lookAt = T + 1.5; },
+    };
+  })();
+
+  const C4 = { ember, mercury, swarm, fox };
+  const creature = () => C4[kind];
+
+  /* ---------- touch, shared by all four ---------- */
+  let ptr = null, lastTap = -9;
+  const local = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * D, y: (e.clientY - r.top) * D }; };
+  cv.addEventListener('pointerdown', e => {
+    const p = local(e), c = creature(); touched = T;
+    if (p.y > H * .86) showPicker();
+    c.look(p);
+    const on = c.hit(p);
+    if (on) { e.stopPropagation(); try { cv.setPointerCapture(e.pointerId); } catch {} }   // no page swipe from the creature itself
+    ptr = { id: e.pointerId, x: p.x, y: p.y, x0: p.x, y0: p.y, t0: T, on, mode: 'tap', hist: [{ ...p, t: T }] };
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    const p = local(e), c = creature(); ptr.x = p.x; ptr.y = p.y; touched = T;
+    ptr.hist.push({ ...p, t: T }); if (ptr.hist.length > 12) ptr.hist.shift();
+    c.look(p);
+    if (ptr.mode === 'tap' && Math.hypot(p.x - ptr.x0, p.y - ptr.y0) > 12 * D && ptr.on) { ptr.mode = 'drag'; ptr.grab = true; c.grab(p); }
+    if (ptr.mode === 'hold' && Math.hypot(p.x - ptr.x0, p.y - ptr.y0) > U * .8) { breath = null; ptr.mode = 'drag'; ptr.grab = true; c.grab(p); }
+    if (ptr.mode === 'drag' && c.pet && c.hit(p)) c.pet(p);
   });
   function release(e) {
     if (!ptr || e.pointerId !== ptr.id) return;
-    const p = ptr; p.hist.push({ ...p.last, t: T });   // a finger held still before letting go throws nothing
+    const p = ptr, c = creature(); ptr = null; touched = T;
+    p.hist.push({ x: p.x, y: p.y, t: T });
     const recent = p.hist.filter(s => T - s.t < .1);
     let vx = 0, vy = 0;
-    if (recent.length >= 2) {
-      const h0 = recent[0], h1 = recent[recent.length - 1], dt = Math.max(.016, h1.t - h0.t);
-      vx = clamp((h1.x - h0.x) / dt, -R * 40, R * 40); vy = clamp(-(h1.y - h0.y) / dt, -R * 40, R * 40);
-    }
-    ptr = null; b.touched = T;
-    if (p.target === 'body') {
-      if (p.mode === 'grab') {
-        b.held = false; b.vx = vx; b.vy = vy; b.av = clamp(vx / (R * 3), -12, 12);
-        if (Math.hypot(vx, vy) > R * 12) { b.throws = b.throws.filter(t => T - t < 30); b.throws.push(T); say(pick(['wheee!', 'yaaay!', 'aaah!']), 1.2); }
-      } else if (p.mode === 'breathe') endBreath();
-      else if (p.mode === 'pet') { b.petTime = 0; if (B.bond % 5 === 0) save(); }
-      else if (T - lastTap < .35) {   // double tap: a flip
-        b.prep = null; b.crouch = 0; b.vx = 0; b.vy = R * 7.5; b.flip = true; b.ang = 0; b.av = TAU / (2 * 7.5 / 22) * (b.face || 1); joy(1.8); blip(400, 1000, .25, .035); emit('spark', b.x, desk - b.h, 6, 1.5); say(pick(['ta-da!', 'hup!']), 1.2); lastTap = -9;
-      } else {   // a boop
-        b.sv -= 2.6; b.lv += (p.x0 - b.x) / (R * 3); blip(rand(560, 700), rand(820, 980), .09, .035);
-        const r = Math.random();
-        if (T < b.grumpy) say('hmph.', 1);
-        else if (r < .35) { happy(1); maybe(.5, pick(['hehe', 'boop!', 'hi!']), 1); }
-        else if (r < .55) { b.wave = T + 1.6; maybe(.4, pick(['hello', 'hiya']), 1); }
-        else if (r < .7) hop(0, R * 3.2);
-        else if (r < .8 && B.bond > 20) { const h = head(); emit('heart', h.x, h.y, 2); happy(1.2); }
-        lastTap = T;
-      }
-    } else if (p.target === 'ball') {
-      if (ball.held) { ball.held = false; ball.vx = vx; ball.vy = vy; }
-      else { ball.vy = R * rand(5, 8); ball.vx = rand(-1, 1) * R * 3; }
-      ball.played = T; b.touched = T; maybe(.2, pick(['ball!', 'I got it!']), 1);
-    } else if (p.target === 'plant' && p.path < 12 * D) waterPlant();
-    else if (p.target === 'glass' && p.path < 12 * D) drink();
-    else if (p.target === null && p.path < 12 * D && T - p.t0 < .5 && !b.sleep) { b.walkTo = clamp(p.x, b.w / 2, W - b.w / 2); b.task = null; }
-  }
-  function endBreath() {
-    if (!b.breath) return;
-    const rounds = (T - b.breath.start) / 14; b.breath = null; b.touched = T;
-    if (rounds > .9) { happy(2.2); say(rounds > 2.5 ? 'better. thank you' : 'better?', 2); const h = head(); emit('heart', h.x, h.y, 3); B.bond += 2; save(); }
-    else say('', 0);
+    if (recent.length >= 2) { const a = recent[0], b = recent[recent.length - 1], dt = Math.max(.016, b.t - a.t); vx = clamp((b.x - a.x) / dt, -U * 40, U * 40); vy = clamp((b.y - a.y) / dt, -U * 40, U * 40); }
+    if (p.mode === 'hold') { breath = null; return; }
+    if (p.mode === 'drag') { c.release(vx, vy); return; }
+    if (T - p.t0 > .5 || Math.hypot(p.x - p.x0, p.y - p.y0) > 12 * D) return;
+    const dbl = T - lastTap < .32; lastTap = dbl ? -9 : T;
+    if (p.on) { if (dbl) c.dbl(); else c.tap(p); }
+    else if (dbl) { if (!show) presentTime(true); }
+    else if (p.y < H * .86) c.tapEmpty(p);
   }
   cv.addEventListener('pointerup', release);
-  cv.addEventListener('pointercancel', e => { if (ptr && ptr.target === 'ball') ball.held = false; if (ptr && ptr.target === 'body') { b.held = false; endBreath(); } release(e); });
+  cv.addEventListener('pointercancel', e => { if (ptr && ptr.mode === 'drag') creature().release(0, 0); breath = null; ptr = null; });
+
+  /* ---------- the picker ---------- */
+  let pickTimer = 0;
+  function showPicker() {
+    picker.classList.add('on'); clearTimeout(pickTimer);
+    pickTimer = setTimeout(() => picker.classList.remove('on'), 4500);
+  }
+  function markPicker() { $$('button', picker).forEach(b => b.classList.toggle('on', b.dataset.k === kind)); }
+  picker.addEventListener('pointerdown', e => e.stopPropagation());
+  picker.addEventListener('click', e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    showPicker();
+    if (b.dataset.k === kind) return;
+    if (b.dataset.k === 'mercury' && !mercury.ok) { toast('Mercury needs WebGL'); return; }
+    cv.style.opacity = gcv.style.opacity = '0';
+    setTimeout(() => {
+      kind = b.dataset.k; store.set('ss-buddy-kind', kind); markPicker();
+      mercury.show(kind === 'mercury'); creature().enter();
+      reform();
+      cv.style.opacity = gcv.style.opacity = '1';
+    }, 380);
+  });
 
   return {
     frame(t, dt) {
       const r = cv.getBoundingClientRect(); if (!r.width) return;
-      const Wp = W; D = fit(cv); W = cv.width; H = cv.height;
-      if (Wp && W !== Wp && b.x !== null) { const k = W / Wp; b.x *= k; ball.x *= k; if (b.walkTo !== null) b.walkTo *= k; }
-      const R0 = R; R = Math.min(W * .088, H * .165); desk = H * .76; b.w = R * 2.3; b.h = R * 1.7;
-      if (Math.abs(R - R0) > R * .05) { b.y = b.vy = ball.y = ball.vy = 0; dt = 0; }   // resized (or the first frame): settle, don't fall
-      if (!shown) {   // a hello each time you come to it
-        shown = true; acc = css('--accent') || acc; font = css('--f-flip') || font; b.touched = T;
-        const prev = B.seen || 0, gone = Date.now() - prev; B.seen = Date.now(); save();
-        const hr = new Date().getHours();
-        if (gone < 600e3) { b.lookAt = T + 1.5; b.tlx = 0; b.tly = 0; b.blinkAt = T + .3; }   // back within minutes: just a look and a blink
-        else {
-        if (!reduce) { b.sleep = false; b.sleepy = false; b.wave = T + 2; hop(0, R * 3.6); }
-        say(prev && gone > 6 * 3600e3 ? 'missed you!' : hr < 11 && hr >= 5 ? 'morning!' : hr >= 23 || hr < 5 ? 'up late?' : pick(['hi!', 'oh, hello', 'hey you']), 1.8);
-        if (B.bond > 20 && gone > 3600e3) setTimeout(() => { const h = head(); emit('heart', h.x, h.y, 2); }, 600);
-        }
+      const Wp = W; D = fit(cv); W = cv.width; H = cv.height; U = Math.min(W * .085, H * .17);
+      if (!shown || W !== Wp) {
+        if (!shown) {
+          shown = true; touched = T; acc = css('--accent') || acc; markPicker(); showPicker();
+          mercury.show(kind === 'mercury'); creature().enter();
+          if (show === null && !queue.length) setTimeout(() => presentTime(true), 900);   // say the time when you arrive
+        } else creature().enter();
       }
-      if (ball.held && ptr) { ball.x = ptr.last.x; ball.y = clamp(desk - ptr.last.y - br(), 0, desk - br() * 2); ball.vx = ball.vy = 0; }
-      if (b.held && ptr) {
-        const tx = ptr.last.x, ty = clamp(desk - ptr.last.y - b.h * .4, 0, desk - b.h);
-        const k = 1 - Math.exp(-dt * (T - (b.grabT || 0) < .12 ? 9 : 22)); b.vx = (tx - b.x) / Math.max(dt, .016) * .3; b.x += (tx - b.x) * k; b.y += (ty - b.y) * k; b.vy = 0;
-      }
-      update(dt);
-      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
-      drift.x = Math.sin(T * TAU / 600) * 6 * D; drift.y = Math.sin(T * TAU / 840) * 3 * D; x.translate(drift.x, drift.y);
-      const dimTo = b.sleep && T - b.sleptAt > 1200 ? .6 : 1;
-      if (cv.style.opacity !== String(dimTo)) { cv.style.transition = `opacity ${dimTo < 1 ? 8 : .6}s ease`; cv.style.opacity = dimTo; }
-      drawDesk(); drawPlant(); drawBall(); if (glass.lift <= .05) drawGlass(); drawBuddy(); if (glass.lift > .05) drawGlass(); drawFly(); drawFx(); drawSay();
+      T += dt;
+      if (Math.floor(T) % 3 === 0) acc = css('--accent') || acc;
+      rest += ((T - touched > 300 && !show ? 1 : 0) - rest) * ek(.6, dt);
+      if (ptr && ptr.on && ptr.mode === 'tap' && T - ptr.t0 > .6) { ptr.mode = 'hold'; breath = { t0: T }; }
+      bk = breathK();
+      runShows();
+      const c = creature();
+      c.update(dt);
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, W, H);
+      c.draw();
+      x.globalCompositeOperation = 'source-over';
+      drawCaption(); drawBreathWord();
     },
-    away() { if (shown) { shown = false; B.seen = Date.now(); save(); } },
-    ...(location.search.includes('buddydebug') ? { debug: { b, ball, fly, F, glass, B, get T() { return T; }, set T(v) { T = v; }, get R() { return R; }, get desk() { return desk; }, get D() { return D; } } } : {}),
+    away() { if (shown) { shown = false; picker.classList.remove('on'); } },
+    remind(it, now) {   // a reminder that fires while you're here: it shows the task itself
+      present({ kind: 'task', text: shortText(it.text), sub: dueLabel(it, now).toUpperCase(), hold: 9 }, true);
+      taskAt = T; touched = T; return true;
+    },
+    ...(location.search.includes('buddydebug') ? { debug: { get T() { return T; }, presentTime, present, get show() { return show; }, set kind(k) { kind = k; mercury.show(k === 'mercury'); creature().enter(); reform(); markPicker(); }, get kind() { return kind; }, setTouched(v) { touched = v; } } } : {}),
   };
 })();
-if (buddy.debug) window.__buddy = buddy.debug;   // ?buddydebug: lets a test find it and nudge its state
+if (buddy.debug) window.__buddy = buddy.debug;   // ?buddydebug: lets a test drive it
 
 let t = 0, last = performance.now(), dim = 0;
 function frame(now) {
