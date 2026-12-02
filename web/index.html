@@ -4211,9 +4211,10 @@ const buddy = (() => {
         stamp(glowS, f.x, f.y, U * .2 * (1 - .3 * (d ? formK(d.pts[i].dl) : 0)), b * .35 * ex);
         stamp(core, f.x, f.y, U * .045, b * ex);
       }
+      if (shape === 'cloud') stamp(glowS, C.x, C.y - U * .05, U * 1.1, (.16 + .1 * bk) * (1 - k) * dim, .7);   // a brighter heart where it looks out from
       // the eyes, in the middle of the cloud; they hide while it shows the words or makes a shape
-      const ea = (k > .05 ? 0 : 1) * (shape === 'cloud' ? 1 : .6) * (1 - .6 * rest);
-      eye.a = (eye.a ?? 1) + (ea - (eye.a ?? 1)) * .08;
+      const ea = (k > .005 || T < squeeze ? 0 : 1) * (shape === 'cloud' ? 1 : .6) * (1 - .6 * rest);
+      eye.a = (eye.a ?? 1) + (ea - (eye.a ?? 1)) * (ea ? .08 : .3);   // they close quickly, open slowly
       if (eye.a > .02) {
         const blink = (() => { const q = (T - eye.blinkT) / .18; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
         const closed = rest > .7 || breath, happy = T < eye.happy;
