@@ -3930,13 +3930,14 @@ const buddy = (() => {
 
   /* ---------- words as points: the text is drawn off-screen and its strokes sampled on an even grid ---------- */
   const tcv = document.createElement('canvas'), tcx = tcv.getContext('2d', { willReadFrequently: true });
-  function textPoints(text, n, cx, cy, maxW, size, weight = 500, jit = .3) {
-    tcx.font = `${weight} ${size}px ${FONT}`;
+  function textPoints(text, n, cx, cy, maxW, size, weight = 500, jit = .3, ls = 0) {
+    const spacing = sz => { if ('letterSpacing' in tcx) tcx.letterSpacing = `${(sz * ls).toFixed(1)}px`; };
+    tcx.font = `${weight} ${size}px ${FONT}`; spacing(size);
     let w = tcx.measureText(text).width;
     if (w > maxW) { size *= maxW / w; w = maxW; }
     const pw = Math.ceil(w + size * .3), ph = Math.ceil(size * 1.15);
     tcv.width = pw; tcv.height = ph;
-    tcx.font = `${weight} ${size}px ${FONT}`; tcx.fillStyle = '#fff'; tcx.textBaseline = 'middle'; tcx.textAlign = 'center';
+    tcx.font = `${weight} ${size}px ${FONT}`; spacing(size); tcx.fillStyle = '#fff'; tcx.textBaseline = 'middle'; tcx.textAlign = 'center';
     tcx.fillText(text, pw / 2, ph / 2);
     const data = tcx.getImageData(0, 0, pw, ph).data;
     let filled = 0;
@@ -3995,6 +3996,7 @@ const buddy = (() => {
       const c = creature(); c.windup && c.windup();
     }
   }
+  if (document.fonts) document.fonts.ready.then(() => reform());   // in case a show was laid out in the fallback font
   function reform(restart) { if (!show) return; if (restart) show.t0 = T; const c = creature(); show.data = c.form ? c.form(show) : null; if (show.data) show.data.who = kind; }
   const ceiling = () => show ? show.cy + show.size * .4 : 0;   // while it shows the words, it keeps below them
   function wordsK() {   // the solid words and the caption: only once the pieces have arrived, gone before they leave
@@ -4007,14 +4009,14 @@ const buddy = (() => {
     const k = wordsK(); if (k < .01) return;
     if (kind === 'ember' || kind === 'swarm') {   // sparks and fireflies sketch a task's words; the words settle out of them
       const kw = k; if (kw > .01) {
-        x.globalCompositeOperation = 'source-over'; x.globalAlpha = kw * (kind === 'ember' ? .92 : .4);
+        x.globalCompositeOperation = 'source-over'; x.globalAlpha = kw * (kind === 'ember' ? .55 : .22);
         x.shadowColor = 'rgba(255,140,50,.8)'; x.shadowBlur = kind === 'ember' ? show.size * .25 : 0; x.fillStyle = kind === 'ember' ? '#ffe2b8' : '#eaffc8';
         x.font = `500 ${Math.round(show.data ? show.data.size : show.size)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
         x.fillText(show.text, W / 2, show.cy); x.shadowBlur = 0;
       }
     }
-    x.globalCompositeOperation = 'source-over'; x.globalAlpha = k * .75;
-    x.font = `500 ${Math.round(Math.max(12 * D, show.size * .3))}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = k * .88;
+    x.font = `500 ${Math.round(Math.max(12 * D, show.size * .33))}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = '#fff';
     if ('letterSpacing' in x) x.letterSpacing = `${Math.round(D * 3)}px`;
     x.fillText(show.sub, W / 2, show.cy + show.size * .95 + (1 - k) * D * 8);
@@ -4206,11 +4208,11 @@ const buddy = (() => {
         const ft = T - flash.t - Math.hypot(f.x - flash.x, f.y - flash.y) / (U * 9), fb = ft > 0 && ft < .45 ? Math.sin(ft / .45 * Math.PI) : 0;
         const b = Math.min(1.3, lerp(base, .8 + .2 * Math.sin(T * 4 + f.ph), k) + fb * (1 - k)) * dim * (rest > .5 && f.fr > .3 ? 1 - (rest - .5) * 1.6 : 1);
         const ex = i < N ? 1 : formK(d.pts[i].dl);   // an extra shows only while it is part of the words
-        stamp(glowS, f.x, f.y, U * .2, b * .35 * ex);
+        stamp(glowS, f.x, f.y, U * .2 * (1 - .3 * (d ? formK(d.pts[i].dl) : 0)), b * .35 * ex);
         stamp(core, f.x, f.y, U * .045, b * ex);
       }
       // the eyes, in the middle of the cloud; they hide while it shows the words or makes a shape
-      const ea = (1 - k) * (shape === 'cloud' ? 1 : .6) * (1 - .6 * rest);
+      const ea = (k > .05 ? 0 : 1) * (shape === 'cloud' ? 1 : .6) * (1 - .6 * rest);
       eye.a = (eye.a ?? 1) + (ea - (eye.a ?? 1)) * .08;
       if (eye.a > .02) {
         const blink = (() => { const q = (T - eye.blinkT) / .18; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
@@ -4272,9 +4274,9 @@ const buddy = (() => {
               float w=1.-q;float k=w*w*w;vec2 gg=-6.*w*w/sr*d;
               if(i<${NB}){f1+=k;g1+=gg;}else{f2+=k;g2+=gg;}
             }
-            float TH=.25;float f=f1;vec2 g=g1;if(f2>f1){f=f2;g=g2;TH=.18;}   /* the body and the words are two liquids: they never run together; the words' runs a little thicker */
+            float TH=.25;float f=f1;vec2 g=g1;if(f2>f1){f=f2;g=g2;TH=.2;}   /* the body and the words are two liquids: they never run together; the words' runs a little thicker */
             if(f<TH*.5)discard;
-            float gn=max(length(g),1e-5);
+            float gn=max(length(g),.02);
             float a=smoothstep(-1.,1.,(f-TH)/gn);
             if(a<=0.)discard;
             vec2 n2=-g/gn;
@@ -4285,7 +4287,8 @@ const buddy = (() => {
             vec3 sky=mix(vec3(.5,.52,.56),vec3(1.,1.,1.03),smoothstep(0.,.7,up));          /* a bright sky... */
             vec3 grd=mix(vec3(.22,.22,.25),vec3(.08,.08,.09),smoothstep(0.,-.6,up)) + u_acc*.12; /* ...a darker floor */
             vec3 env=up>0.?sky:grd;
-            env=mix(env,vec3(.9,.91,.94),smoothstep(.8,1.,r.z)*.55);   /* what faces you catches the light behind you, not the horizon */
+            env=mix(env,vec3(.9,.91,.94),smoothstep(.8,1.,r.z)*.8);
+            env*=.88+.24*smoothstep(0.,u_res.x,gl_FragCoord.x+p.y*.3+sin(u_t*.2)*u_res.x*.2);   /* a slow drift of light across it */   /* what faces you catches the light behind you, not the horizon */
             env*=1.-.82*exp(-up*up*90.);                                                       /* and the dark line of the horizon between them */
             env*=.85+.15*smoothstep(-.6,.6,r.x);
             env+=vec3(1.)*smoothstep(.94,.99,dot(r,normalize(vec3(-.4,-.7,.6))))*.9;
@@ -4351,8 +4354,8 @@ const buddy = (() => {
     }
     function form(sh) {
       if (sh.kind === 'time') {
-        const t = textPoints(sh.text, NQ, W / 2, sh.cy, sh.maxW, sh.size, 600, 0);
-        t.r = t.step * 1.2; t.pts.forEach(p => { p.cxo = rand(-1, 1) * W * .1; p.cyo = rand(.05, .2) * H; }); return t;
+        const t = textPoints(sh.text, NQ, W / 2, sh.cy, sh.maxW, sh.size, 500, 0, .08);
+        t.r = t.step * 1.14; t.pts.forEach(p => { p.cxo = rand(-1, 1) * W * .1; p.cyo = rand(.05, .2) * H; }); return t;
       }
       // a task: the liquid draws itself out into a long bar, and the words are engraved on it
       x.font = `500 ${sh.size}px ${FONT}`;
@@ -4456,7 +4459,7 @@ const buddy = (() => {
       if (f.hop) { f.crouch = Math.min(1, f.crouch + dt * 8); if (T >= f.hop.at) { f.vx = f.hop.vx; f.vy = f.hop.vy; f.hop = null; } }
       else f.crouch = Math.max(0, f.crouch - dt * 6);
       if (f.held && ptr) {   // lifted by the scruff: it dangles, and its tail swings with the way you move it
-        const nx = ptr.x - SC() * .25 * f.dir, ny = Math.min(fl, ptr.y + SC() * 1.05 * 1.5);
+        const nx = ptr.x - SC() * .18 * f.dir, ny = Math.min(fl, ptr.y + SC() * .86 * 1.5);
         f.vx = (nx - f.x) / Math.max(dt, 1e-3); f.vy = 0; f.x = nx; f.y = ny;
         f.sv += (-f.vx / (U * 20) - f.swing) * 60 * dt - f.sv * 6 * dt;
       } else { f.vy += U * 26 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.sv += (-f.swing * 40 - f.sv * 5) * dt; }
@@ -4494,9 +4497,10 @@ const buddy = (() => {
     function place(name, px, py, q) {
       const P = PARTS[name], [pvx, pvy] = P.pv, s = SC();
       let ang = 0, X, Y;
-      if (name === 'tail') { const wag = T < f.wag || T < f.happy ? Math.sin(T * 14) * .28 : 0; ang = -.08 + Math.sin(T * 1.4) * .1 + wag - q.lie * .9 + f.swing; }
+      if (name === 'tail') { const wag = T < f.wag || T < f.happy ? Math.sin(T * 14) * .28 : 0; ang = -.08 + Math.sin(T * 1.4) * .1 + wag - q.lie * .9 + f.swing * 1.5 + (f.held ? .6 * f.dir : 0); }
       if (name === 'head') ang = q.head;
       let qx = P.rel ? px : px - pvx, qy = P.rel ? py : py - pvy;
+      if (name === 'head' && f.held && py < -.45) { qx -= .08; qy += .1; }   // ears back: it wasn't expecting that
       if (name === 'head' && T < f.ear && py < -.45 && px > -.03) qy += Math.sin((f.ear - T) / .35 * Math.PI) * .06;   // an ear flick
       const ca = Math.cos(ang), sa = Math.sin(ang), rx = qx * ca - qy * sa, ry = qx * sa + qy * ca;
       if (name === 'body') { X = px; Y = py * (1 - q.cr) * (1 + q.br) * (1 + q.hang); }
@@ -4520,7 +4524,7 @@ const buddy = (() => {
       if (sh.kind === 'time') { const t = textPoints(sh.text, n, W / 2, sh.cy, sh.maxW, sh.size, 600, 0); pts = t.pts; step = t.step; pts.forEach(p => { p.up = (Math.round(p.x / step) + Math.round(p.y / step)) & 1; }); }
       else {   // a paper banner of triangles, with the task written on it
         x.font = `500 ${sh.size}px ${FONT}`;
-        const tw = Math.min(sh.maxW, x.measureText(sh.text).width), L = tw + sh.size * 1.2, hgt = sh.size * 1.25, m = Math.ceil(L / (hgt * .55));
+        const tw = Math.min(W * .58, x.measureText(sh.text).width), L = tw + sh.size * 1.2, hgt = sh.size * 1.25, m = Math.ceil(L / (hgt * .55));
         pts = []; step = hgt;
         for (let i = 0; i < n; i++) { const j = i % m; pts.push({ x: W / 2 - L / 2 + (j + .5) / m * L, y: sh.cy, dl: j / m * .5 + Math.random() * .05, up: j % 2, bannerW: L / m, tw }); }
       }
@@ -4569,14 +4573,15 @@ const buddy = (() => {
       x.beginPath(); x.ellipse(f.x, floor() + D * 2, U * 1.3 * (1 - Math.min(.5, air)), U * .12, 0, 0, TAU); x.fill(); x.globalAlpha = 1;
       if (showing && T - show.t0 > .02) { drawPieces(); return; }
       x.save();
-      if (f.held) { const px = f.x + SC() * .25 * f.dir, py = f.y - SC() * 1.05 * 1.5; x.translate(px, py); x.rotate(f.swing * .6); x.translate(-px, -py); }   // it swings from your finger
+      if (f.held) { const px = f.x + SC() * .18 * f.dir, py = f.y - SC() * .86 * 1.5; x.translate(px, py); x.rotate(-.35 * f.dir + f.swing); x.translate(-px, -py); }   // it swings from your finger
       if (f.flip) { const c = { x: f.x, y: f.y - SC() * .5 }; x.translate(c.x, c.y); x.rotate(f.flip * TAU * f.dir); x.translate(-c.x, -c.y); }
       for (const t of allTris()) drawTri(t.p, t.c);
       // the eye: an almond that blinks, curves when it's pleased, and closes when it sleeps
       const s = SC(), q = pose(), lie = q.lie, ang = q.head, ep = place('head', EYE[0], EYE[1], q), exx = ep.x, eyy = ep.y;
       const blink = (() => { const q = (T - f.blinkT) / .15; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
       x.fillStyle = K1; x.strokeStyle = K1; x.lineWidth = s * .025; x.lineCap = 'round';
-      if (lie > .6 || breath) { x.beginPath(); x.arc(exx, eyy - s * .025, s * .055, .15 * Math.PI, .85 * Math.PI); x.stroke(); }
+      if (f.held) { x.beginPath(); x.arc(exx, eyy, s * .045, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(exx + s * .014 * f.dir, eyy - s * .014, s * .013, 0, TAU); x.fill(); }   // round eyes, surprised
+      else if (lie > .6 || breath) { x.beginPath(); x.arc(exx, eyy - s * .025, s * .055, .15 * Math.PI, .85 * Math.PI); x.stroke(); }
       else if (T < f.happy) { x.beginPath(); x.arc(exx, eyy + s * .035, s * .06, 1.15 * Math.PI, 1.85 * Math.PI); x.stroke(); }
       else {
         x.save(); x.translate(exx, eyy); x.rotate(ang * f.dir - .25 * f.dir); x.scale(1, 1 - blink * .9);
@@ -4686,7 +4691,7 @@ const buddy = (() => {
         if (!shown) {
           shown = true; touched = T; acc = css('--accent') || acc; markPicker(); showPicker();
           mercury.show(kind === 'mercury'); creature().enter();
-          if (show === null && !queue.length) setTimeout(() => presentTime(true), 900);   // say the time when you arrive
+          if (show === null && !queue.length) { const go_ = () => setTimeout(() => presentTime(true), 600); (document.fonts ? document.fonts.load(`500 40px ${FONT}`).then(go_, go_) : go_()); }   // say the time when you arrive
         } else { creature().enter(); if (show) layout(show); reform(); }
       }
       T += dt;
