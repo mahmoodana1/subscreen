@@ -3930,7 +3930,7 @@ const buddy = (() => {
 
   /* ---------- words as points: the text is drawn off-screen and its strokes sampled on an even grid ---------- */
   const tcv = document.createElement('canvas'), tcx = tcv.getContext('2d', { willReadFrequently: true });
-  function textPoints(text, n, cx, cy, maxW, size, weight = 500) {
+  function textPoints(text, n, cx, cy, maxW, size, weight = 500, jit = .3) {
     tcx.font = `${weight} ${size}px ${FONT}`;
     let w = tcx.measureText(text).width;
     if (w > maxW) { size *= maxW / w; w = maxW; }
@@ -3951,6 +3951,7 @@ const buddy = (() => {
     for (let i = 0; m && pts.length < n; i++) pts.push({ x: pts[i % m].x + rand(-1, 1) * step * .3, y: pts[i % m].y + rand(-1, 1) * step * .3 });
     if (!m) for (let i = 0; i < n; i++) pts.push({ x: cx, y: cy });
     const x0 = cx - w / 2;
+    if (jit) pts.forEach(p => { p.x += rand(-jit, jit) * step; p.y += rand(-jit, jit) * step; });   // off the grid, so they read as drawn
     pts.forEach(p => { p.dl = clamp((p.x - x0) / Math.max(1, w), 0, 1) * .5 + Math.random() * .08; });   // left to right, a little ragged
     return { pts, step, w, size };
   }
@@ -3989,21 +3990,27 @@ const buddy = (() => {
     const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
     if (m !== lastMin) { const first = lastMin < 0; lastMin = m; if (!first) presentTime(false); }
     if (show && T - show.t0 > SHOW_IN + show.hold + SHOW_OUT) { show = null; gapUntil = T + .5; }
-    if (!show && queue.length && T > gapUntil && W) {
+    if (!show && queue.length && T > gapUntil && W && !breath) {
       show = queue.shift(); show.t0 = T; layout(show);
       reform();
     }
   }
-  function reform() { if (!show) return; const c = creature(); show.data = c.form ? c.form(show) : null; if (show.data) show.data.who = kind; }
+  function reform(restart) { if (!show) return; if (restart) show.t0 = T; const c = creature(); show.data = c.form ? c.form(show) : null; if (show.data) show.data.who = kind; }
+  const ceiling = () => show ? show.cy + show.size * .4 : 0;   // while it shows the words, it keeps below them
+  function wordsK() {   // the solid words and the caption: only once the pieces have arrived, gone before they leave
+    if (!show) return 0; const t = T - show.t0, back = SHOW_IN + show.hold;
+    return Math.min(sstep(SHOW_IN * .75, SHOW_IN + .2, t), 1 - sstep(back - .1, back + .3, t));
+  }
   const mine = () => show && show.data && show.data.who === kind ? show.data : null;
   function drawCaption() {   // the quiet words that go with a show: a task's due time, under it
     if (!show || !show.sub) return;
-    const k = showK(); if (k < .02) return;
+    const k = wordsK(); if (k < .01) return;
     if (kind === 'ember' || kind === 'swarm') {   // sparks and fireflies sketch a task's words; the words settle out of them
-      const kw = sstep(.6, 1, k); if (kw > .01) {
-        x.globalCompositeOperation = 'source-over'; x.globalAlpha = kw * .92; x.fillStyle = kind === 'ember' ? '#ffe2b8' : '#eaffc8';
+      const kw = k; if (kw > .01) {
+        x.globalCompositeOperation = 'source-over'; x.globalAlpha = kw * (kind === 'ember' ? .92 : .6);
+        x.shadowColor = 'rgba(255,140,50,.8)'; x.shadowBlur = kind === 'ember' ? show.size * .25 : 0; x.fillStyle = kind === 'ember' ? '#ffe2b8' : '#eaffc8';
         x.font = `500 ${Math.round(show.data ? show.data.size : show.size)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillText(show.text, W / 2, show.cy);
+        x.fillText(show.text, W / 2, show.cy); x.shadowBlur = 0;
       }
     }
     x.globalCompositeOperation = 'source-over'; x.globalAlpha = k * .75;
@@ -4017,10 +4024,10 @@ const buddy = (() => {
   function drawBreathWord() {
     if (!breath) return;
     const p = (T - breath.t0) % 14, word = p < 4 ? 'BREATHE IN' : p < 8 ? 'HOLD' : 'AND OUT', pk = p < 4 ? p / 4 : p < 8 ? (p - 4) / 4 : (p - 8) / 6;
-    x.globalCompositeOperation = 'source-over'; x.globalAlpha = .7 * Math.min(1, (T - breath.t0) * 2) * (1 - .4 * Math.abs(Math.sin(pk * Math.PI) - 1) * 0);
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = .7 * Math.min(1, (T - breath.t0) * 2, pk * 5, (1 - pk) * 5);
     x.font = `300 ${Math.round(H * .07)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff';
     if ('letterSpacing' in x) x.letterSpacing = `${Math.round(D * 4)}px`;
-    x.fillText(word, W / 2, H * .2);
+    x.fillText(word, W / 2, H * .12);
     if ('letterSpacing' in x) x.letterSpacing = '0px';
     x.globalAlpha = 1;
   }
@@ -4037,7 +4044,7 @@ const buddy = (() => {
       hot = glow('e-hot', 255, 236, 190, .3); mid = glow('e-mid', 255, 140, 50, .2); cool = glow('e-cool', 190, 50, 25, .15); spark = glow('e-spark', 255, 190, 110, .3); ash = glow('e-ash', 255, 120, 60, .25);
     }
     const s = () => U * (1 + .25 * bk) * e.size;
-    function hit(p) { return Math.hypot(p.x - e.x, (p.y - (e.y - s() * .55)) * 1.2) < s() * .85; }
+    function hit(p, m = 1) { return Math.hypot(p.x - e.x, (p.y - (e.y - s() * .55)) * 1.2) < s() * .85 * m; }
     function pop(n, spd = 1) {
       for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + rand(-1.1, 1.1) * (spd > 1.5 ? 2.6 : 1); S.push({ x: e.x + rand(-.2, .2) * U, y: e.y - s() * .8, vx: Math.cos(a) * U * rand(2, 5) * spd, vy: Math.sin(a) * U * rand(2, 5) * spd, age: 0, life: rand(.6, 1.3) }); }
     }
@@ -4051,7 +4058,7 @@ const buddy = (() => {
         if (e.tx !== null && Math.abs(e.tx - e.x) < U * .2 && Math.abs(e.vx) < U * .5 && T - e.txAt > 8) e.tx = null;
       }
       e.x += e.vx * dt; e.y += e.vy * dt;
-      e.x = clamp(e.x, U, W - U); e.y = clamp(e.y, U * 1.2, H * .88);
+      e.x = clamp(e.x, U, W - U); e.y = clamp(e.y, Math.max(U * 1.2, ceiling() + s() * 1.1), H * .88);
       // the flame: particles rise from its base, drawn toward its middle, licked by a little turbulence
       const quiet = 1 - .6 * rest, rate = (190 + 420 * e.flare + 140 * bk) * quiet * (1 - .35 * k);
       e.acc += rate * dt;
@@ -4062,12 +4069,12 @@ const buddy = (() => {
           age: 0, life: rand(.5, .9) * (1 + e.flare * .35) * (1 - .3 * rest), sz: rand(.3, .45), seed: rand(0, 99) });
       }
       for (let i = P.length - 1; i >= 0; i--) {
-        const p = P[i]; p.age += dt; if (p.age > p.life) { P.splice(i, 1); continue; }
-        const ax = (e.x - p.x) * 3.2 + Math.sin(p.y / (U * .35) + T * 6 + p.seed) * U * 2.6;
+        const p = P[i]; p.age += dt; if (p.age > p.life) { P[i] = P[P.length - 1]; P.pop(); continue; }
+        const ax = (e.x - p.x) * (2 + 9 * p.age / p.life) + Math.sin(p.y / (U * .35) + T * 6 + p.seed) * U * 2.6;
         p.vx = (p.vx + ax * dt) * Math.pow(.35, dt); p.x += p.vx * dt; p.y += p.vy * dt;
       }
       for (let i = S.length - 1; i >= 0; i--) {
-        const p = S[i]; p.age += dt; if (p.age > p.life) { S.splice(i, 1); continue; }
+        const p = S[i]; p.age += dt; if (p.age > p.life) { S[i] = S[S.length - 1]; S.pop(); continue; }
         p.vy += U * 3 * dt; p.vx *= Math.pow(.5, dt); p.x += p.vx * dt + Math.sin(T * 9 + i) * U * .3 * dt; p.y += p.vy * dt;
       }
       if (T > e.nextPop && !reduce) { e.nextPop = T + rand(5, 14) * (1 + rest * 2); pop(Math.round(rand(2, 5)), .8); if (rest < .5) blip(rand(1800, 2600), rand(900, 1400), .02, .006, 'triangle'); }   // a crackle
@@ -4078,7 +4085,7 @@ const buddy = (() => {
     }
     function form(sh) {   // the words, as sparks thrown up out of the flame
       const t = textPoints(sh.text, sh.kind === 'time' ? 620 : 700, W / 2, sh.cy, sh.maxW, sh.size, sh.kind === 'time' ? 500 : 500);
-      t.pts.forEach(p => { p.sx = rand(-.25, .25) * U; p.cxo = rand(-1, 1) * W * .12; p.cyo = rand(.05, .22) * H; p.tw = rand(0, TAU); });
+      t.pts.forEach(p => { p.sx = rand(-.25, .25) * U; p.cxo = rand(-1, 1) * W * .12; p.cyo = rand(.05, .22) * H; p.tw = rand(0, TAU); p.rs = rand(.7, 1.3); p.fl = rand(1.5, 4); });
       return t;
     }
     function drawWords() {
@@ -4087,10 +4094,12 @@ const buddy = (() => {
       for (const p of d.pts) {
         const k = formK(p.dl); if (k <= 0) continue;
         const sx = e.x + p.sx, sy = e.y - s() * .8, cxp = (sx + p.x) / 2 + p.cxo, cyp = Math.min(sy, p.y) - p.cyo;
-        const px = bez(sx, cxp, p.x, k), py = bez(sy, cyp, p.y, k);
-        const tw = .78 + .22 * Math.sin(T * 5 + p.tw), a = Math.min(1, k * 3) * tw;
-        stamp(spark, px, py, r * (1.5 - .3 * k), a * .7);
-        stamp(hot, px, py, r * .55, a);
+        const lick = k * (.5 + .5 * Math.sin(T * p.fl + p.tw)) * d.step * .4;   // each one flickers upward, like a flame of its own
+        const px = bez(sx, cxp, p.x, k), py = bez(sy, cyp, p.y, k) - lick;
+        const tw = .72 + .28 * Math.sin(T * 5 + p.tw), a = Math.min(1, k * 3) * tw;
+        stamp(spark, px, py, r * p.rs * (1.5 - .3 * k), a * .65);
+        stamp(hot, px, py, r * p.rs * .5, a);
+        if (k > .98 && Math.random() < .0016 && S.length < 120) S.push({ x: px, y: py, vx: rand(-.3, .3) * U, vy: -U * rand(1.5, 3), age: 0, life: rand(.5, 1) });   // the odd ember lifts off
       }
     }
     function draw() {
@@ -4099,19 +4108,19 @@ const buddy = (() => {
       // warm light on the "floor" under it
       stamp(ash, e.x, e.y + sz * .1, sz * 2.4, .1 * dimmer, .25);
       for (const p of P) {
-        const k = p.age / p.life, r = sz * p.sz * (1 - k * .65), a = (k < .12 ? k / .12 : 1) * Math.pow(1 - k, 1.3);
-        stamp(k < .22 ? hot : k < .55 ? mid : cool, p.x, p.y, r, a * .5 * dimmer);
+        const k = p.age / p.life, r = sz * p.sz * (1 - k * .7), a = (k < .12 ? k / .12 : 1) * Math.pow(1 - k, 1.3);
+        stamp(k < .2 ? hot : k < .55 ? mid : cool, p.x, p.y, r, a * .42 * dimmer, 1.25);
       }
-      stamp(hot, e.x, e.y - sz * .42, sz * .95 * (1 + .15 * e.flare), .75 * dimmer);   // its bright heart
-      stamp(mid, e.x, e.y - sz * .35, sz * 1.5, .35 * dimmer);
+      stamp(hot, e.x, e.y - sz * .45, sz * .62 * (1 + .15 * e.flare), .5 * dimmer, 1.35);   // its bright heart, a little tall
+      stamp(mid, e.x, e.y - sz * .4, sz * 1.15, .22 * dimmer, 1.2);
       for (const p of S) { const k = p.age / p.life; stamp(spark, p.x, p.y, U * .07, (1 - k) * .9); }
       drawWords();
       // the face: dark on the bright heart
       x.globalCompositeOperation = 'source-over';
-      const fx = e.x + e.lx * sz * .1, fy = e.y - sz * .5 + e.ly * sz * .07, ew = sz * .1, eh = sz * .17;
+      const fx = e.x + e.lx * sz * .1, fy = e.y - sz * .48 + e.ly * sz * .07, ew = sz * .13, eh = sz * .21;
       const blink = (() => { const q = (T - e.blinkT) / .16; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
       const asleep = rest > .7 || breath, happy = T < e.happy;
-      x.fillStyle = 'rgba(40,12,2,.88)'; x.strokeStyle = 'rgba(40,12,2,.88)'; x.lineCap = 'round'; x.lineWidth = ew * .5;
+      x.fillStyle = '#1e0800'; x.strokeStyle = '#1e0800'; x.lineCap = 'round'; x.lineWidth = ew * .5;
       for (const sd of [-1, 1]) {
         const cx = fx + sd * sz * .17;
         if (happy) { x.beginPath(); x.arc(cx, fy + ew * .5, ew * .8, 1.2 * Math.PI, 1.8 * Math.PI); x.stroke(); }
@@ -4119,7 +4128,7 @@ const buddy = (() => {
         else {
           const h = eh * (1 - blink * .9) * (1 + .2 * e.flare);
           x.beginPath(); x.ellipse(cx, fy, ew / 2, h / 2, 0, 0, TAU); x.fill();
-          if (h > eh * .5) { x.fillStyle = 'rgba(255,250,235,.9)'; x.beginPath(); x.arc(cx + ew * .12 + e.lx * ew * .1, fy - h * .2, ew * .14, 0, TAU); x.fill(); x.fillStyle = 'rgba(40,12,2,.88)'; }
+          if (h > eh * .5) { x.fillStyle = 'rgba(255,250,235,.9)'; x.beginPath(); x.arc(cx + ew * .12 + e.lx * ew * .1, fy - h * .2, ew * .14, 0, TAU); x.fill(); x.fillStyle = '#1e0800'; }
         }
       }
       if (e.flare > .3 || happy) { x.beginPath(); x.ellipse(fx, fy + eh * .7, ew * (happy ? .45 : .3), ew * (happy ? .3 : .38) * (happy ? 1 : e.flare), 0, 0, happy ? Math.PI : TAU); x.fill(); }
@@ -4137,13 +4146,13 @@ const buddy = (() => {
 
   /* ================= Swarm: a cloud of fireflies with two bright eyes ================= */
   const swarm = (() => {
-    const N = 460, F = [];
+    const N = 460, NX = 760, F = [];   // extra flies join only to write a task's words
     const C = { x: 0, y: 0, tx: null, txAt: 0 }, eye = { lx: 0, ly: 0, tlx: 0, tly: 0, lookAt: 0, blinkT: -9, blinkAt: 2, happy: 0 };
     let shape = 'cloud', shapeAt = 0, glowS, core, eyeS;
     function enter() {
       C.x = W * .5; C.y = H * .62; shape = 'cloud'; shapeAt = T + 25;
       glowS = glow('s-glow', 200, 255, 120, .18); core = glow('s-core', 250, 255, 210, .4); eyeS = glow('s-eye', 255, 255, 235, .45);
-      if (!F.length) for (let i = 0; i < N; i++) F.push({ gx: gauss() * .55, gy: gauss() * .55, fr: Math.random(), ph: rand(0, TAU), f: rand(1.2, 3.4), k: rand(3, 7), c: rand(2.6, 4), x: 0, y: 0, vx: 0, vy: 0 });
+      if (!F.length) for (let i = 0; i < NX; i++) F.push({ gx: gauss() * .55, gy: gauss() * .55, fr: Math.random(), ph: rand(0, TAU), f: rand(1.2, 3.4), k: rand(3, 7), c: rand(2.6, 4), x: 0, y: 0, vx: 0, vy: 0 });
       F.forEach(f => { f.x = C.x + f.gx * U * 1.5; f.y = C.y + f.gy * U; f.vx = f.vy = 0; });
     }
     const center = () => ({ x: C.tx ?? W * (.5 + .2 * Math.sin(T * .06)), y: H * (.62 + .05 * Math.sin(T * .1)) });
@@ -4164,8 +4173,9 @@ const buddy = (() => {
         else { shape = 'cloud'; shapeAt = T + rand(22, 40); }
       }
       const d = mine();
-      for (let i = 0; i < N; i++) {
-        const f = F[i]; let t = home(f, i);
+      const n = d && d.pts.length > N ? NX : N;
+      for (let i = 0; i < n; i++) {
+        const f = F[i]; let t = i < N ? home(f, i) : home(F[i - N], i - N);
         if (d) { const k = formK(d.pts[i].dl); if (k > 0) t = { x: lerp(t.x, d.pts[i].x, k), y: lerp(t.y, d.pts[i].y, k) }; }
         let ax = (t.x - f.x) * f.k * (d ? 2.2 : 1) - f.vx * f.c, ay = (t.y - f.y) * f.k * (d ? 2.2 : 1) - f.vy * f.c;
         ax += Math.sin(T * 1.3 + f.ph * 3) * U * .6; ay += Math.cos(T * 1.1 + f.ph * 2) * U * .6;
@@ -4179,18 +4189,23 @@ const buddy = (() => {
       eye.lx += (eye.tlx - eye.lx) * ek(12, dt); eye.ly += (eye.tly - eye.ly) * ek(12, dt);
       if (T > eye.blinkAt) { eye.blinkT = T; eye.blinkAt = T + (Math.random() < .25 ? .35 : rand(2, 5.5)); }
     }
-    function form(sh) { return textPoints(sh.text, N, W / 2, sh.cy, sh.maxW, sh.size, 500); }
+    function form(sh) {
+      if (sh.kind === 'task') for (let i = N; i < NX; i++) { const g = F[i - N]; F[i].x = g.x; F[i].y = g.y; F[i].vx = F[i].vy = 0; }   // the extras rise out of the cloud
+      return textPoints(sh.text, sh.kind === 'task' ? NX : N, W / 2, sh.cy, sh.maxW, sh.size, 500);
+    }
     function draw() {
       x.globalCompositeOperation = 'lighter';
       const k = showK(), dim = 1 - .55 * rest, together = bk > 0 ? .45 + .55 * bk : 0;
-      for (let i = 0; i < N; i++) {
+      const d = mine(), n = d && d.pts.length > N ? NX : N;
+      for (let i = 0; i < n; i++) {
         const f = F[i], fl = Math.pow(Math.max(0, Math.sin(T * f.f + f.ph)), 3), base = together ? together : .22 + .78 * fl;
         const b = lerp(base, .8 + .2 * Math.sin(T * 4 + f.ph), k) * dim * (rest > .5 && f.fr > .3 ? 1 - (rest - .5) * 1.6 : 1);
-        stamp(glowS, f.x, f.y, U * .2, b * .35);
-        stamp(core, f.x, f.y, U * .045, b);
+        const ex = i < N ? 1 : formK(d.pts[i].dl);   // an extra shows only while it is part of the words
+        stamp(glowS, f.x, f.y, U * .2, b * .35 * ex);
+        stamp(core, f.x, f.y, U * .045, b * ex);
       }
       // the eyes, in the middle of the cloud; they hide while it shows the words or makes a shape
-      const ea = (1 - k) * (shape === 'cloud' ? 1 : 0) * (1 - .6 * rest);
+      const ea = (1 - k) * (shape === 'cloud' ? 1 : .6) * (1 - .6 * rest);
       eye.a = (eye.a ?? 1) + (ea - (eye.a ?? 1)) * .08;
       if (eye.a > .02) {
         const blink = (() => { const q = (T - eye.blinkT) / .18; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
@@ -4202,8 +4217,8 @@ const buddy = (() => {
             x.beginPath(); if (happy) x.arc(ex, ey + U * .06, U * .09, 1.2 * Math.PI, 1.8 * Math.PI); else x.arc(ex, ey - U * .04, U * .08, .2 * Math.PI, .8 * Math.PI); x.stroke();
             x.globalCompositeOperation = 'lighter';
           } else {
-            stamp(eyeS, ex, ey, U * .2, eye.a * .45, 1.25 * (1 - blink * .9));
-            stamp(eyeS, ex, ey, U * .07, eye.a, 1.6 * (1 - blink * .9));
+            stamp(eyeS, ex, ey, U * .26, eye.a * .5, 1.25 * (1 - blink * .9));
+            stamp(eyeS, ex, ey, U * .1, eye.a, 1.6 * (1 - blink * .9));
           }
         }
       }
@@ -4211,7 +4226,7 @@ const buddy = (() => {
     }
     return {
       enter, update, draw, form,
-      hit(p) { return Math.hypot((p.x - C.x) / 2, p.y - C.y) < U * 1.1; },
+      hit(p, m = 1) { return Math.hypot((p.x - C.x) / 2, p.y - C.y) < U * 1.1 * m; },
       tap(p) { for (const f of F) { const dx = f.x - p.x, dy = f.y - p.y, dd = Math.hypot(dx, dy) + 1, fall = Math.exp(-dd / (U * 1.4)); f.vx += dx / dd * U * 16 * fall; f.vy += dy / dd * U * 16 * fall; } eye.happy = T + 1; blip(rand(900, 1200), rand(1400, 1800), .1, .012); },
       dbl() { shape = 'heart'; shapeAt = T + 6; eye.happy = T + 2; blip(600, 1200, .3, .015); },
       tapEmpty(p) { C.tx = p.x; C.txAt = T; this.tap(p); },
@@ -4226,7 +4241,7 @@ const buddy = (() => {
     const REST = [[0, -.62, .6], [-.55, -.45, .47], [.55, -.45, .47], [-.92, -.28, .34], [.92, -.28, .34], [-.32, -.95, .44], [.32, -.95, .44], [0, -1.18, .36], [-.3, -.26, .4], [.3, -.26, .4], [0, -.3, .42], [0, -.85, .5]];
     const Bs = REST.map(r => ({ ox: r[0], oy: r[1], r: r[2], x: 0, y: 0, vx: 0, vy: 0, free: false, freeT: 0 }));
     const C = { x: 0, y: 0, vx: 0, vy: 0, s: 1, sv: 0, held: false, grabbed: -1, tx: null, txAt: 0, lx: 0, ly: 0, tlx: 0, tly: 0, lookAt: 0, blinkT: -9, blinkAt: 2, happy: 0, nextIdea: 3 };
-    let gl = null, prog = null, uB, uRes, uAcc, uT, ok = null;
+    let gl = null, prog = null, uB, uRes, uAcc, uT, uN, ok = null;
     const buf = new Float32Array(MAXB * 3);
     const floor = () => H * .84;
     function initGL() {
@@ -4235,27 +4250,39 @@ const buddy = (() => {
         gl = gcv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
         if (!gl) return ok = false;
         const vs = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
-        const fs = `precision highp float;
-          uniform vec2 u_res;uniform vec3 u_b[${MAXB}];uniform vec3 u_acc;uniform float u_t;
+        const fs = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+          precision highp float;
+          #else
+          precision mediump float;
+          #endif
+          uniform vec2 u_res;uniform vec3 u_b[${MAXB}];uniform vec3 u_acc;uniform float u_t;uniform int u_n;
           void main(){
             vec2 p=vec2(gl_FragCoord.x,u_res.y-gl_FragCoord.y);
-            float f=0.;vec2 g=vec2(0.);
-            for(int i=0;i<${MAXB};i++){vec3 b=u_b[i];if(b.z<.5)continue;vec2 d=p-b.xy;float sr=b.z*b.z*2.2;float q=dot(d,d)/sr;if(q>=1.)continue;float w=1.-q;f+=w*w*w;g+=-6.*w*w/sr*d;}
+            float f1=0.,f2=0.;vec2 g1=vec2(0.),g2=vec2(0.);
+            for(int i=0;i<${MAXB};i++){
+              if(i>=u_n)break;
+              vec3 b=u_b[i];if(b.z<.5)continue;vec2 d=p-b.xy;float sr=b.z*b.z*2.2;float q=dot(d,d)/sr;if(q>=1.)continue;
+              float w=1.-q;float k=w*w*w;vec2 gg=-6.*w*w/sr*d;
+              if(i<${NB}){f1+=k;g1+=gg;}else{f2+=k;g2+=gg;}
+            }
+            float f=f1;vec2 g=g1;if(f2>f1){f=f2;g=g2;}   /* the body and the words are two liquids: they never run together */
             const float TH=.25;
             if(f<TH*.5)discard;
             float gn=max(length(g),1e-5);
             float a=smoothstep(-1.,1.,(f-TH)/gn);
             if(a<=0.)discard;
             vec2 n2=-g/gn;
-            float h=smoothstep(0.,.9,f-TH);
-            vec3 n=normalize(vec3(n2*(1.-h)*1.3,h*.9+.15));
+            float h=smoothstep(0.,2.2,f-TH);   /* a gentle dome, not a plateau: the reflection runs across it */
+            vec3 n=normalize(vec3(n2*(1.-h)*1.5,h*.8+.2));
             vec3 r=reflect(vec3(0.,0.,-1.),n);
-            float up=-r.y;
-            vec3 env=mix(vec3(.1,.1,.12),vec3(1.,1.,1.04),smoothstep(-.4,.45,up));
-            env=mix(env,u_acc*.5+.05,smoothstep(-.2,-.8,up));
-            env*=.8+.2*smoothstep(-.6,.6,r.x);
-            env+=vec3(1.)*smoothstep(.93,.99,dot(r,normalize(vec3(-.4,-.7,.6))))*.9;
-            env+=vec3(1.)*pow(max(0.,dot(r,normalize(vec3(.6,-.3,.7)))),40.)*.5;
+            float up=-r.y+.12;
+            vec3 sky=mix(vec3(.5,.52,.56),vec3(1.,1.,1.03),smoothstep(0.,.7,up));          /* a bright sky... */
+            vec3 grd=mix(vec3(.22,.22,.25),vec3(.08,.08,.09),smoothstep(0.,-.6,up)) + u_acc*.12; /* ...a darker floor */
+            vec3 env=up>0.?sky:grd;
+            env*=1.-.82*exp(-up*up*90.);                                                       /* and the dark line of the horizon between them */
+            env*=.85+.15*smoothstep(-.6,.6,r.x);
+            env+=vec3(1.)*smoothstep(.94,.99,dot(r,normalize(vec3(-.4,-.7,.6))))*.9;
+            env+=vec3(.9,.95,1.)*pow(1.-n.z,3.)*.35;                                           /* a cool rim */
             gl_FragColor=vec4(env*a,a);
           }`;
         const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -4264,7 +4291,7 @@ const buddy = (() => {
         gl.useProgram(prog);
         const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
         const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-        uB = gl.getUniformLocation(prog, 'u_b'); uRes = gl.getUniformLocation(prog, 'u_res'); uAcc = gl.getUniformLocation(prog, 'u_acc'); uT = gl.getUniformLocation(prog, 'u_t');
+        uB = gl.getUniformLocation(prog, 'u_b'); uRes = gl.getUniformLocation(prog, 'u_res'); uAcc = gl.getUniformLocation(prog, 'u_acc'); uT = gl.getUniformLocation(prog, 'u_t'); uN = gl.getUniformLocation(prog, 'u_n');
         return ok = true;
       } catch (err) { console.warn('mercury: ' + (err && err.message || err)); return ok = false; }
     }
@@ -4297,6 +4324,7 @@ const buddy = (() => {
         }
         if (C.x < U * 1.1) { C.x = U * 1.1; C.vx = Math.abs(C.vx) * .4; C.sv -= .5; }
         if (C.x > W - U * 1.1) { C.x = W - U * 1.1; C.vx = -Math.abs(C.vx) * .4; C.sv -= .5; }
+        if (show && C.y < Math.min(fl, ceiling() + U * 1.4)) { C.y = Math.min(fl, ceiling() + U * 1.4); if (C.vy < 0) C.vy = 0; }
         const stretch = C.held ? .15 : clamp(Math.abs(C.vy) / (U * 50), 0, .15);
         C.sv += ((1 + stretch - C.s) * 200 - C.sv * 8) * h; C.s = clamp(C.s + C.sv * h, .6, 1.5);
         const sx = 1 / Math.sqrt(C.s), sy = C.s, sc = scale();
@@ -4321,36 +4349,44 @@ const buddy = (() => {
       }
       // a task: the liquid draws itself out into a long bar, and the words are engraved on it
       x.font = `500 ${sh.size}px ${FONT}`;
-      const tw = Math.min(sh.maxW, x.measureText(sh.text).width), L = tw + sh.size * 1.1, rows = 2, per = NQ / rows, pts = [];
+      const tw = Math.min(W * .62, x.measureText(sh.text).width), L = tw + sh.size * 1.1, rows = 2, per = NQ / rows, pts = [];
       for (let rI = 0; rI < rows; rI++) for (let i = 0; i < per; i++) pts.push({ x: W / 2 - L / 2 + (i + .5) / per * L, y: sh.cy + (rI - .5) * sh.size * .42, dl: i / per * .5, cxo: rand(-1, 1) * W * .1, cyo: rand(.05, .2) * H });
       return { pts, r: sh.size * .42, step: L / per, bar: true, tw, L };
     }
     function draw() {
       if (!initGL()) return;
-      const sc = gcv.width / W, sk = scale();
-      if (gcv.width !== Math.round(W * .62) || gcv.height !== Math.round(H * .62)) { gcv.width = Math.round(W * .62); gcv.height = Math.round(H * .62); }
+      const sk = scale(), res = show ? .62 : .5;
+      if (gcv.width !== Math.round(W * res) || gcv.height !== Math.round(H * res)) { gcv.width = Math.round(W * res); gcv.height = Math.round(H * res); }
       const g = gcv.width / W;
       Bs.forEach((b, i) => { buf[i * 3] = b.x * g; buf[i * 3 + 1] = b.y * g; buf[i * 3 + 2] = b.r * U * g * (b.free ? .75 : sk); });
       const d = mine();
-      for (let i = 0; i < NQ; i++) {
-        const o = (NB + i) * 3;
-        if (!d) { buf[o + 2] = 0; continue; }
+      let n = NB;
+      if (d) for (let i = 0; i < NQ; i++) {
         const p = d.pts[i], k = formK(p.dl);
-        if (k <= 0) { buf[o + 2] = 0; continue; }
-        const sx = C.x, sy = C.y - U * .7, cxp = (sx + p.x) / 2 + p.cxo, cyp = Math.min(sy, p.y) - p.cyo;
+        if (k <= 0) continue;
+        const o = n * 3, sx = C.x, sy = C.y - U * .7, cxp = (sx + p.x) / 2 + p.cxo, cyp = Math.min(sy, p.y) - p.cyo;
         buf[o] = bez(sx, cxp, p.x, k) * g; buf[o + 1] = bez(sy, cyp, p.y, k) * g;
         buf[o + 2] = d.r * g * sstep(0, .35, k) * (1 + .06 * Math.sin(T * 3 + i));
+        n++;
       }
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;   // only the pixels near some liquid are shaded
+      for (let i = 0; i < n; i++) { const r = buf[i * 3 + 2] * 1.6 + 2; x0 = Math.min(x0, buf[i * 3] - r); x1 = Math.max(x1, buf[i * 3] + r); y0 = Math.min(y0, buf[i * 3 + 1] - r); y1 = Math.max(y1, buf[i * 3 + 1] + r); }
       gl.viewport(0, 0, gcv.width, gcv.height);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      x0 = clamp(Math.floor(x0), 0, gcv.width); x1 = clamp(Math.ceil(x1), 0, gcv.width); y0 = clamp(Math.floor(y0), 0, gcv.height); y1 = clamp(Math.ceil(y1), 0, gcv.height);
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, gcv.height - y1, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
+      gl.uniform1i(uN, n);
       gl.uniform2f(uRes, gcv.width, gcv.height); gl.uniform3fv(uB, buf);
       const a = rgbOf(acc); gl.uniform3f(uAcc, a[0] / 255, a[1] / 255, a[2] / 255); gl.uniform1f(uT, T);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      void sc;
       // a task's words, engraved on the bar
       if (d && d.bar) {
-        const k = sstep(.55, 1, showK());
-        if (k > .01) { x.globalAlpha = k * .9; x.fillStyle = '#0a0a0c'; x.font = `500 ${show.size * .62}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(show.text, W / 2, show.cy + show.size * .02, d.tw * .9); x.globalAlpha = 1; }
+        const k = wordsK();
+        if (k > .01) {   // pressed into the metal: a dark cut with a bright lip under it
+          x.font = `600 ${show.size * .62}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+          x.globalAlpha = k * .7; x.fillStyle = '#fff'; x.fillText(show.text, W / 2, show.cy + show.size * .02 + D * 1.2, d.tw * .9);
+          x.globalAlpha = k * .92; x.fillStyle = '#0a0a0c'; x.fillText(show.text, W / 2, show.cy + show.size * .02, d.tw * .9); x.globalAlpha = 1;
+        }
       }
       // the face, on the chrome
       const sy = C.s * sk, fx = C.x + C.lx * U * .14, fy = C.y - U * .72 * sy + C.ly * U * .08;
@@ -4372,13 +4408,13 @@ const buddy = (() => {
     function nearest(p) { let bi = 0, bd = 1e9; Bs.forEach((b, i) => { const dd = Math.hypot(b.x - p.x, b.y - p.y); if (dd < bd) { bd = dd; bi = i; } }); return bi; }
     return {
       enter, update, draw, form, get ok() { return initGL(); },
-      hit(p) { return Math.hypot((p.x - C.x) / 1.15, p.y - (C.y - U * .6)) < U * 1.15; },
+      hit(p, m = 1) { return Math.hypot((p.x - C.x) / 1.15, p.y - (C.y - U * .6)) < U * 1.15 * m; },
       tap(p) {   // it splashes apart and runs back together
         const outer = [3, 4, 5, 6, 7, 1, 2].sort(() => Math.random() - .5).slice(0, 4);
         outer.forEach(j => { const b = Bs[j]; b.free = true; b.freeT = T; const a = Math.atan2(b.y - p.y, b.x - p.x); b.vx = Math.cos(a) * U * rand(5, 9); b.vy = Math.sin(a) * U * rand(5, 9) - U * 5; });
         C.sv -= 2; C.happy = T + 1.2; blip(rand(700, 900), rand(250, 320), .14, .025);
       },
-      dbl() { if (C.y >= floor() - 1) { C.vy = -U * 12; C.sv += 3; C.happy = T + 1.6; blip(300, 800, .2, .02); } },
+      dbl() { if (C.y >= floor() - 1) { C.vy = show ? -U * 5 : -U * 12; C.sv += 3; C.happy = T + 1.6; blip(300, 800, .2, .02); } },
       tapEmpty(p) { C.tx = clamp(p.x, U * 1.2, W - U * 1.2); C.txAt = T; C.tlx = Math.sign(p.x - C.x); C.lookAt = T + 1; },
       grab(p) { C.held = true; C.grabbed = nearest(p); C.sv -= 1; },
       release(vx, vy) { C.held = false; C.grabbed = -1; C.vx = vx; C.vy = vy; },
@@ -4391,12 +4427,14 @@ const buddy = (() => {
   const fox = (() => {
     // folded-paper facets, in units of the fox's height; y up is negative; it faces +x. Each part turns about its pivot.
     const O1 = '#d9773b', O2 = '#b45a2a', O3 = '#ea965e', C1 = '#f2e6d2', C2 = '#d9c8ac', K1 = '#2c2420', K2 = '#3d322b', BACK = '#efe6d6';
+    // body and tail are drawn where they stand; the head's facets are measured from its neck (pv), which it turns about
     const PARTS = {
-      tail: { pv: [-.46, -.06], tris: [[[-.46, -.06], [-.9, -.12], [-.72, -.48], O1], [[-.9, -.12], [-1.12, -.42], [-.72, -.48], O2], [[-1.12, -.42], [-1.02, -.78], [-.72, -.48], O3], [[-1.12, -.42], [-1.22, -.72], [-1.02, -.78], C1]] },
-      body: { pv: [0, 0], tris: [[[-.62, 0], [.04, 0], [-.3, -.72], O2], [[-.3, -.72], [.04, 0], [.2, -.98], O1], [[.04, 0], [.46, 0], [.2, -.98], C1], [[.46, 0], [.2, -.98], [.4, -.58], C2], [[-.55, 0], [-.12, 0], [-.34, -.16], K2], [[.12, 0], [.25, 0], [.2, -.56], K1], [[.3, 0], [.43, 0], [.36, -.48], K2]] },
-      head: { pv: [.22, -.94], tris: [[[-.2, -.1], [.1, .07], [.08, -.3], O2], [[.08, -.3], [.1, .07], [.5, -.12], O1], [[.1, .07], [.5, -.12], [.22, .14], C1], [[.46, -.16], [.53, -.12], [.48, -.07], K1], [[-.14, -.18], [.02, -.26], [-.1, -.58], O2], [[-.12, -.47], [-.07, -.47], [-.1, -.58], K1], [[0, -.27], [.15, -.31], [.07, -.63], O3], [[.04, -.52], [.1, -.52], [.07, -.63], K1]] },
+      tail: { pv: [-.45, -.08], tris: [[[-.45, -.08], [-.85, -.05], [-.75, -.42], O1], [[-.85, -.05], [-1.1, -.3], [-.75, -.42], O2], [[-1.1, -.3], [-1.05, -.68], [-.75, -.42], O3], [[-1.05, -.68], [-1.22, -.52], [-1.17, -.88], C1], [[-1.1, -.3], [-1.22, -.52], [-1.05, -.68], C2]] },
+      body: { pv: [0, 0], tris: [[[-.55, 0], [.05, 0], [-.25, -.62], O2], [[-.25, -.62], [.05, 0], [.18, -.9], O1], [[.05, 0], [.38, 0], [.18, -.9], O3], [[.18, -.86], [.35, -.12], [.23, -.22], C1], [[.2, 0], [.33, 0], [.27, -.46], O2], [[.2, 0], [.33, 0], [.265, -.07], C1], [[-.52, 0], [-.1, 0], [-.3, -.1], O2]] },
+      head: { pv: [.18, -.86], rel: true, tris: [[[-.18, -.02], [.08, .06], [.06, -.28], O2], [[.06, -.28], [.08, .06], [.44, -.08], O1], [[.08, .06], [.44, -.08], [.2, .14], C1], [[.34, -.15], [.6, -.06], [.42, -.02], O1], [[.55, -.1], [.62, -.06], [.56, -.02], K1], [[-.14, -.16], [.02, -.26], [-.12, -.66], O2], [[-.135, -.52], [-.075, -.52], [-.12, -.66], K1], [[0, -.27], [.17, -.3], [.07, -.74], O3], [[.035, -.58], [.115, -.58], [.07, -.74], K1]] },
     };
-    const f = { x: 0, y: 0, vy: 0, vx: 0, dir: 1, tx: null, crouch: 0, lie: 0, happy: 0, wag: 0, tilt: 0, ttilt: 0, ear: 0, blinkT: -9, blinkAt: 2, lookAt: 0, nextIdea: 3, flip: 0, hearts: [] };
+    const EYE = [.21, -.12];
+    const f = { x: 0, y: 0, vy: 0, vx: 0, held: false, swing: 0, sv: 0, dir: 1, tx: null, crouch: 0, lie: 0, happy: 0, wag: 0, tilt: 0, ttilt: 0, ear: 0, blinkT: -9, blinkAt: 2, lookAt: 0, nextIdea: 3, flip: 0, hearts: [] };
     const SC = () => U * 1.35 * (1 + .12 * bk);
     let pieces = null;   // paper triangles while it is the words
     const floor = () => H * .84;
@@ -4408,12 +4446,19 @@ const buddy = (() => {
       f.lie += ((rest > .6 && !breath ? 1 : 0) - f.lie) * ek(1.5, dt);
       if (f.hop) { f.crouch = Math.min(1, f.crouch + dt * 8); if (T >= f.hop.at) { f.vx = f.hop.vx; f.vy = f.hop.vy; f.hop = null; } }
       else f.crouch = Math.max(0, f.crouch - dt * 6);
-      f.vy += U * 26 * dt; f.x += f.vx * dt; f.y += f.vy * dt;
-      if (f.y >= fl) { if (f.vy > U * 3) { f.crouch = Math.min(1, f.vy / (U * 14)); } f.y = fl; f.vy = 0; f.vx = 0; f.flip = 0; }
+      if (f.held && ptr) {   // lifted by the scruff: it dangles, and its tail swings with the way you move it
+        const nx = ptr.x - SC() * .25 * f.dir, ny = Math.min(fl, ptr.y + SC() * 1.05);
+        f.vx = (nx - f.x) / Math.max(dt, 1e-3); f.vy = 0; f.x = nx; f.y = ny;
+        f.sv += (-f.vx / (U * 20) - f.swing) * 60 * dt - f.sv * 6 * dt;
+      } else { f.vy += U * 26 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.sv += (-f.swing * 40 - f.sv * 5) * dt; }
+      f.swing = clamp(f.swing + f.sv * dt, -.8, .8);
+      if (show && !f.held) f.y = Math.max(f.y, Math.min(fl, ceiling() + SC() * 1.3));
+      if (f.y >= fl && !f.held) { if (f.vy > U * 3) { f.crouch = Math.min(1, f.vy / (U * 14)); } f.y = fl; f.vy = 0; f.vx = 0; f.flip = 0; }
       f.x = clamp(f.x, U * 1.6, W - U * 1.6);
       if (f.flip) f.flip = Math.min(1, f.flip + dt * 1.6);
       // its mind: watch the finger, hop after it, sit, look about, flick an ear, wag
-      if (ptr && ptr.grab && !airborne() && Math.abs(ptr.x - f.x) > U * 1.2) hopTo(ptr.x);
+      if (f.held) {}
+      else if (ptr && ptr.grab && !airborne() && Math.abs(ptr.x - f.x) > U * 1.2) hopTo(ptr.x);
       else if (f.tx !== null && !airborne()) { if (Math.abs(f.tx - f.x) < U * .4) f.tx = null; else hopTo(f.x + clamp(f.tx - f.x, -U * 3, U * 3)); }
       if (T > f.nextIdea && !show && !breath && !reduce) {
         f.nextIdea = T + rand(3, 8) * (1 + rest * 2);
@@ -4431,28 +4476,28 @@ const buddy = (() => {
       for (let i = f.hearts.length - 1; i >= 0; i--) { const h = f.hearts[i]; h.age += dt; h.y -= U * .8 * dt; h.x += Math.sin(h.age * 4) * U * .2 * dt; if (h.age > 1.6) f.hearts.splice(i, 1); }
     }
     // a part's triangles in screen space, with its pose for the moment
+    function pose() {
+      const lie = f.lie, cr = f.crouch * .12 + lie * .3, br = Math.sin(T * (lie > .5 ? 1.3 : 2.2)) * .012;
+      const hang = f.held ? .25 : 0;   // held up, it stretches out a little
+      return { lie, cr: f.held ? 0 : cr, br, hang, head: f.tilt + lie * .5 + (airborne() && !f.held ? -.15 : 0) - hang * .4 };
+    }
+    // a point of one part, from fox units to the screen
+    function place(name, px, py, q) {
+      const P = PARTS[name], [pvx, pvy] = P.pv, s = SC();
+      let ang = 0, X, Y;
+      if (name === 'tail') { const wag = T < f.wag || T < f.happy ? Math.sin(T * 14) * .28 : 0; ang = -.08 + Math.sin(T * 1.4) * .1 + wag - q.lie * .9 + f.swing; }
+      if (name === 'head') ang = q.head;
+      let qx = P.rel ? px : px - pvx, qy = P.rel ? py : py - pvy;
+      if (name === 'head' && T < f.ear && py < -.45 && px > -.03) qy += Math.sin((f.ear - T) / .35 * Math.PI) * .06;   // an ear flick
+      const ca = Math.cos(ang), sa = Math.sin(ang), rx = qx * ca - qy * sa, ry = qx * sa + qy * ca;
+      if (name === 'body') { X = px; Y = py * (1 - q.cr) * (1 + q.br) * (1 + q.hang); }
+      else if (name === 'head') { X = pvx + rx + q.lie * .2; Y = (pvy * (1 - q.cr) + q.lie * .25) * (1 + q.br) * (1 + q.hang) + ry; }
+      else { X = pvx + rx; Y = pvy * (1 - q.cr) + ry * (1 - q.cr * .5); }
+      return { x: f.x + X * s * f.dir, y: f.y + Y * s };
+    }
     function partTris(name) {
-      const P = PARTS[name], s = SC(), lie = f.lie, cr = f.crouch * .12 + lie * .3, br = Math.sin(T * (lie > .5 ? 1.3 : 2.2)) * .012;
-      let ang = 0, ox = 0, oy = 0;
-      if (name === 'tail') { const wag = T < f.wag || T < f.happy ? Math.sin(T * 14) * .28 : 0; ang = -.08 + Math.sin(T * 1.4) * .1 + wag - lie * .9; }
-      if (name === 'head') { ang = f.tilt + lie * .5 + (airborne() ? -.15 : 0); ox = lie * .2; oy = lie * .42 + cr * .5; }
-      const out = [];
-      const [pvx, pvy] = P.pv;
-      for (const t of P.tris) {
-        const pts = [t[0], t[1], t[2]].map(([px, py], vi) => {
-          let qx = px - pvx, qy = py - pvy;
-          if (name === 'head' && T < f.ear && py < -.4 + pvy && px > -.05) qy += Math.sin((f.ear - T) / .35 * Math.PI) * .05;   // an ear flick
-          const ca = Math.cos(ang), sa = Math.sin(ang); let rx = qx * ca - qy * sa, ry = qx * sa + qy * ca;
-          rx += pvx + ox; ry += pvy + oy;
-          if (name === 'body') ry *= (1 - cr) * (1 + br);
-          else ry = ry * (1 + br) + (name === 'head' ? 0 : 0);
-          if (name !== 'body' && name !== 'head') ry *= (1 - cr * .8);
-          if (name === 'head') ry = ry - (-.94) * cr * 0;
-          return { x: f.x + rx * s * f.dir, y: f.y + ry * s * (name === 'head' ? 1 - cr * .6 : 1) };
-        });
-        out.push({ p: pts, c: t[3] });
-      }
-      return out;
+      const q = pose();
+      return PARTS[name].tris.map(t => ({ p: [t[0], t[1], t[2]].map(([px, py]) => place(name, px, py, q)), c: t[3] }));
     }
     function allTris() { return [...partTris('tail'), ...partTris('body'), ...partTris('head')]; }
     function drawTri(p, c, a = 1) {
@@ -4460,10 +4505,10 @@ const buddy = (() => {
       x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = Math.max(.6, D * .5); x.stroke();
     }
     function form(sh) {
-      const n = 150, base = allTris();
+      const n = sh.kind === 'time' ? 300 : 150, base = allTris();
       const extra = n - base.length;
       let pts, step;
-      if (sh.kind === 'time') { const t = textPoints(sh.text, n, W / 2, sh.cy, sh.maxW, sh.size, 600); pts = t.pts; step = t.step; }
+      if (sh.kind === 'time') { const t = textPoints(sh.text, n, W / 2, sh.cy, sh.maxW, sh.size, 600, 0); pts = t.pts; step = t.step; pts.forEach(p => { p.up = (Math.round(p.x / step) + Math.round(p.y / step)) & 1; }); }
       else {   // a paper banner of triangles, with the task written on it
         x.font = `500 ${sh.size}px ${FONT}`;
         const tw = Math.min(sh.maxW, x.measureText(sh.text).width), L = tw + sh.size * 1.2, hgt = sh.size * 1.25, m = Math.ceil(L / (hgt * .55));
@@ -4490,12 +4535,13 @@ const buddy = (() => {
         // its shape: the fox facet folding into a small paper triangle (or a banner segment), turning over on the way
         let tgt;
         if (d.banner) { const w = pc.to.bannerW * 1.02, hh = d.step * .5; tgt = pc.to.up ? [{ x: -w, y: hh }, { x: w, y: hh }, { x: 0, y: -hh }] : [{ x: -w, y: -hh }, { x: w, y: -hh }, { x: 0, y: hh }]; }
-        else { const r = d.step * .78; tgt = [0, 1, 2].map(j => ({ x: Math.cos(pc.rot + j * TAU / 3) * r, y: Math.sin(pc.rot + j * TAU / 3) * r })); }
+        else { const w2 = d.step * .62, hh = d.step * .56; tgt = pc.to.up ? [{ x: -w2, y: hh }, { x: w2, y: hh }, { x: 0, y: -hh }] : [{ x: -w2, y: -hh }, { x: w2, y: -hh }, { x: 0, y: hh }]; }   // a folded-paper mosaic
         const src = pc.rel || tgt.map(q => ({ x: q.x * .05, y: q.y * .05 }));
         const flip = Math.cos(k * Math.PI * (d.banner ? 2 : 1));
         const pts = src.map((q, j) => { const qx = lerp(q.x, tgt[j].x, k), qy = lerp(q.y, tgt[j].y, k); return { x: cx + qx * (k > 0 && k < 1 ? Math.abs(flip) * .85 + .15 : 1), y: cy + qy }; });
+        const lite = c => k > .5 ? (c === K1 ? C2 : c === K2 ? O2 : c) : c;
         const col = k > 0 && k < 1 && flip < 0 ? BACK : (k >= .99 && !d.banner && !pc.rel ? pc.color : (d.banner && k > .5 ? (pc.to.up ? C1 : C2) : pc.color));
-        drawTri(pts, col, 1);
+        drawTri(pts, lite(col), 1);
       }
       if (d.banner) {
         const k = sstep(.6, 1, k0);
@@ -4515,18 +4561,15 @@ const buddy = (() => {
       if (f.flip) { const c = { x: f.x, y: f.y - SC() * .5 }; x.translate(c.x, c.y); x.rotate(f.flip * TAU * f.dir); x.translate(-c.x, -c.y); }
       for (const t of allTris()) drawTri(t.p, t.c);
       // the eye: an almond that blinks, curves when it's pleased, and closes when it sleeps
-      const head = PARTS.head, s = SC(), lie = f.lie, cr = f.crouch * .12 + lie * .3;
-      const ang = f.tilt + lie * .5 + (airborne() ? -.15 : 0), qx = .22 - head.pv[0] + .0, qy = -.16;
-      const ex0 = qx * Math.cos(ang) - qy * Math.sin(ang) + head.pv[0] + lie * .2, ey0 = (qx * Math.sin(ang) + qy * Math.cos(ang) + head.pv[1] + lie * .42 + cr * .5) * (1 - cr * .6);
-      const exx = f.x + ex0 * s * f.dir, eyy = f.y + ey0 * s;
+      const s = SC(), q = pose(), lie = q.lie, ang = q.head, ep = place('head', EYE[0], EYE[1], q), exx = ep.x, eyy = ep.y;
       const blink = (() => { const q = (T - f.blinkT) / .15; return q >= 0 && q <= 1 ? Math.sin(q * Math.PI) : 0; })();
       x.fillStyle = K1; x.strokeStyle = K1; x.lineWidth = s * .025; x.lineCap = 'round';
-      if (lie > .6 || breath) { x.beginPath(); x.arc(exx, eyy - s * .02, s * .04, .15 * Math.PI, .85 * Math.PI); x.stroke(); }
-      else if (T < f.happy) { x.beginPath(); x.arc(exx, eyy + s * .03, s * .045, 1.15 * Math.PI, 1.85 * Math.PI); x.stroke(); }
+      if (lie > .6 || breath) { x.beginPath(); x.arc(exx, eyy - s * .025, s * .055, .15 * Math.PI, .85 * Math.PI); x.stroke(); }
+      else if (T < f.happy) { x.beginPath(); x.arc(exx, eyy + s * .035, s * .06, 1.15 * Math.PI, 1.85 * Math.PI); x.stroke(); }
       else {
         x.save(); x.translate(exx, eyy); x.rotate(ang * f.dir - .25 * f.dir); x.scale(1, 1 - blink * .9);
-        x.beginPath(); x.ellipse(0, 0, s * .05, s * .028, 0, 0, TAU); x.fill();
-        x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(s * .015 * f.dir, -s * .008, s * .009, 0, TAU); x.fill();
+        x.beginPath(); x.ellipse(0, 0, s * .07, s * .038, 0, 0, TAU); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(s * .022 * f.dir, -s * .01, s * .012, 0, TAU); x.fill();
         x.restore();
       }
       x.restore();
@@ -4539,11 +4582,15 @@ const buddy = (() => {
     }
     return {
       enter, update, draw, form,
-      hit(p) { return Math.abs(p.x - (f.x - SC() * .25 * f.dir)) < SC() * .85 && p.y > f.y - SC() * 1.6 && p.y < f.y + U * .2; },
+      hit(p, m = 1) { return Math.abs(p.x - (f.x - SC() * .2 * f.dir)) < SC() * .85 * m && p.y > f.y - SC() * 1.65 * m && p.y < f.y + U * .3 * m; },
       tap() { f.ear = T + .35; f.happy = T + 1.1; f.ttilt = rand(-.3, .3); f.lookAt = T + 1.5; f.wag = T + 1.2; blip(rand(900, 1100), rand(1300, 1500), .06, .015, 'triangle'); },
       dbl() { if (!airborne()) { f.vy = -U * 11; f.flip = .001; f.happy = T + 1.8; blip(500, 1100, .25, .02); } },
       tapEmpty(p) { f.tx = p.x; },
-      grab() {}, release() {},
+      grab() { f.held = true; f.hop = null; f.tx = null; f.flip = 0; f.happy = 0; blip(700, 1000, .06, .012, 'triangle'); },
+      release(vx, vy) {
+        f.held = false; f.vx = vx * .6; f.vy = Math.min(vy * .6, 0);
+        if (Math.hypot(vx, vy) > U * 15) { f.flip = .001; f.happy = T + 1.4; f.dir = Math.sign(vx) || f.dir; }
+      },
       pet(p) { f.happy = T + 1; f.wag = T + 1; f.ttilt = .15 * f.dir; f.lookAt = T + 1; if (Math.random() < .08) f.hearts.push({ x: f.x + SC() * .2 * f.dir, y: f.y - SC() * 1.3, age: 0 }); },
       look(p) { if (Math.abs(p.x - f.x) > U && Math.sign(p.x - f.x) !== f.dir && !airborne() && Math.random() < .5) f.dir *= -1; f.ttilt = clamp((p.y - (f.y - SC())) / (H * .6), -.35, .35); f.lookAt = T + 1.5; },
     };
@@ -4559,7 +4606,7 @@ const buddy = (() => {
     const p = local(e), c = creature(); touched = T;
     if (p.y > H * .86) showPicker();
     c.look(p);
-    const on = c.hit(p);
+    const on = c.hit(p, 1.45);   // generous: a near miss shouldn't swipe the page away
     if (on) { e.stopPropagation(); try { cv.setPointerCapture(e.pointerId); } catch {} }   // no page swipe from the creature itself
     ptr = { id: e.pointerId, x: p.x, y: p.y, x0: p.x, y0: p.y, t0: T, on, mode: 'tap', hist: [{ ...p, t: T }] };
   });
@@ -4607,7 +4654,7 @@ const buddy = (() => {
     setTimeout(() => {
       kind = b.dataset.k; store.set('ss-buddy-kind', kind); markPicker();
       mercury.show(kind === 'mercury'); creature().enter();
-      reform();
+      reform(true);
       cv.style.opacity = gcv.style.opacity = '1';
     }, 380);
   });
@@ -4621,10 +4668,10 @@ const buddy = (() => {
           shown = true; touched = T; acc = css('--accent') || acc; markPicker(); showPicker();
           mercury.show(kind === 'mercury'); creature().enter();
           if (show === null && !queue.length) setTimeout(() => presentTime(true), 900);   // say the time when you arrive
-        } else creature().enter();
+        } else { creature().enter(); if (show) layout(show); reform(); }
       }
       T += dt;
-      if (Math.floor(T) % 3 === 0) acc = css('--accent') || acc;
+      if (Math.floor(T) !== Math.floor(T - dt) && Math.floor(T) % 3 === 0) acc = css('--accent') || acc;
       rest += ((T - touched > 300 && !show ? 1 : 0) - rest) * ek(.6, dt);
       if (ptr && ptr.on && ptr.mode === 'tap' && T - ptr.t0 > .6) { ptr.mode = 'hold'; breath = { t0: T }; }
       bk = breathK();
@@ -4641,7 +4688,7 @@ const buddy = (() => {
       present({ kind: 'task', text: shortText(it.text), sub: dueLabel(it, now).toUpperCase(), hold: 9 }, true);
       taskAt = T; touched = T; return true;
     },
-    ...(location.search.includes('buddydebug') ? { debug: { get T() { return T; }, presentTime, present, get show() { return show; }, set kind(k) { kind = k; mercury.show(k === 'mercury'); creature().enter(); reform(); markPicker(); }, get kind() { return kind; }, setTouched(v) { touched = v; } } } : {}),
+    ...(location.search.includes('buddydebug') ? { debug: { get T() { return T; }, presentTime, present, get show() { return show; }, set kind(k) { kind = k; mercury.show(k === 'mercury'); creature().enter(); reform(true); markPicker(); }, get kind() { return kind; }, setTouched(v) { touched = v; } } } : {}),
   };
 })();
 if (buddy.debug) window.__buddy = buddy.debug;   // ?buddydebug: lets a test drive it
