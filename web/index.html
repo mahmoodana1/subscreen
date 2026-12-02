@@ -369,18 +369,23 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .bnote.in .bsub{opacity:1;transform:none;transition:opacity .6s ease .05s,transform .8s cubic-bezier(.16,.8,.3,1) .05s}
 .bnote.in .btitle{opacity:1;transition:opacity .2s ease}
 .bnote.out .bsub,.bnote.out .btitle{opacity:0;transition:opacity .3s ease}
-.bact{display:flex;align-self:flex-start;width:max-content;gap:6px;margin-top:.35em;opacity:0;transform:translateY(6px);pointer-events:none}
+.bact{display:flex;align-self:flex-start;width:max-content;gap:10px;margin-top:.35em;opacity:0;transform:translateY(6px);pointer-events:none}
 .bnote.in .bact{opacity:1;transform:none;pointer-events:auto;transition:opacity .5s ease .7s,transform .7s cubic-bezier(.16,.8,.3,1) .7s}
-.bnote.out .bact{opacity:0;transition:opacity .2s ease}
-.bact button{font:500 12px/1 var(--f-ui);color:#f3e9de;padding:8px 13px;border-radius:999px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);white-space:nowrap;transition:transform .15s,background .2s}
+.bnote.out .bact{opacity:0;transition:opacity .15s ease}
+.bnote.in .bact.spent{opacity:.35;pointer-events:none;transition:opacity .2s ease}
+.bact button.x,.bact.more button.p:not(.ok),.bact.more button.mo{display:none}
+.bact.more button.x{display:inline-flex}
+.bact button{display:inline-flex;align-items:center;min-height:42px;font:500 14px/1 var(--f-ui);color:#f3e9de;padding:0 17px;border-radius:999px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);white-space:nowrap;transition:transform .15s,background .2s}
 .bact button.ok{background:#ffb35e;color:#1e0e02;box-shadow:0 0 14px rgba(255,140,50,.35)}
 .bact button:active{transform:scale(.95)}
 /* a window on the wall behind: its sky follows the day (dawn at fajr, sunset at maghrib, stars after isha), dim, with Amber's light on its frame */
-.bwin{position:absolute;left:6%;top:14%;width:14%;height:42%;border-radius:8px;overflow:hidden;pointer-events:none;opacity:.85;box-shadow:inset 0 0 0 2px rgba(30,22,16,1),inset 0 0 0 3px rgba(255,170,100,.12),inset -3px 0 14px -4px rgba(255,140,60,.35),0 0 40px rgba(0,0,0,.6)}
+.bwin{position:absolute;left:6%;top:14%;width:14%;height:42%;overflow:hidden;pointer-events:none;opacity:.5;transition:opacity 1.2s ease;-webkit-mask:radial-gradient(closest-side,#000 62%,transparent);mask:radial-gradient(closest-side,#000 62%,transparent)}
+.bwin.dim{opacity:0}
+.bdesk{position:absolute;left:0;right:0;top:60%;bottom:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(28% 40% at 13% 0,var(--cast,transparent),transparent),linear-gradient(#0b0603,#030201 45%,#000)}
 .bwin .sky{position:absolute;inset:0;background:linear-gradient(var(--sky1,#05070f),var(--sky2,#0b1020));transition:background 3s linear}
 .bwin .sky::before{content:"";position:absolute;inset:0;opacity:var(--stars,1);transition:opacity 3s;background-image:radial-gradient(1px 1px at 18% 22%,#fff,transparent),radial-gradient(1px 1px at 62% 14%,#fff,transparent),radial-gradient(1px 1px at 80% 41%,#fff,transparent),radial-gradient(1px 1px at 35% 55%,#dfe6ff,transparent),radial-gradient(1px 1px at 72% 70%,#fff,transparent),radial-gradient(1px 1px at 22% 80%,#fff,transparent),radial-gradient(1.5px 1.5px at 48% 33%,#fff,transparent)}
-.bwin .orb{position:absolute;left:0;top:0;width:16%;aspect-ratio:1;margin:-8% 0 0 -8%;border-radius:50%;background:var(--orbc,#e8ecff);box-shadow:0 0 14px 3px var(--orbg,rgba(200,210,255,.25));transition:left 3s linear,top 3s linear,background 3s}
-.bwin b{position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(50% - .75px),rgba(10,8,6,.95) calc(50% - .75px),rgba(10,8,6,.95) calc(50% + .75px),transparent calc(50% + .75px)),linear-gradient(transparent calc(55% - .75px),rgba(10,8,6,.95) calc(55% - .75px),rgba(10,8,6,.95) calc(55% + .75px),transparent calc(55% + .75px))}
+.bwin .orb{position:absolute;left:0;top:0;width:22%;aspect-ratio:1;margin:-8% 0 0 -8%;border-radius:50%;background:var(--orbc,#e8ecff);box-shadow:0 0 14px 3px var(--orbg,rgba(200,210,255,.25));transition:left 3s linear,top 3s linear,background 3s}
+.bwin b{display:none;background:linear-gradient(90deg,transparent calc(50% - .75px),rgba(10,8,6,.95) calc(50% - .75px),rgba(10,8,6,.95) calc(50% + .75px),transparent calc(50% + .75px)),linear-gradient(transparent calc(55% - .75px),rgba(10,8,6,.95) calc(55% - .75px),rgba(10,8,6,.95) calc(55% + .75px),transparent calc(55% + .75px))}
 .bmotes,.bsparks{position:absolute;inset:0;pointer-events:none}
 .bsparks i{position:absolute;left:0;top:0;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:#ffe2b0;box-shadow:0 0 4px 1px rgba(255,150,50,.9),0 0 10px 3px rgba(255,90,20,.3);opacity:0;will-change:transform,opacity}
 /* the edge of the desk is the day: the five prayers marked along it, the part of the day gone by warmed by
@@ -651,6 +656,7 @@ body:has(.app.alerting) #fauna{opacity:.4}
         <div class="bnote" id="bnote" aria-live="polite"></div>
         <div class="bword" id="bword" aria-hidden="true"></div>
         <div class="bwin" id="bwin" aria-hidden="true"><div class="sky"></div><i class="orb"></i><b></b></div>
+        <div class="bdesk" id="bdesk" aria-hidden="true"></div>
         <div class="bday" id="bday" aria-hidden="true"></div>
         <div class="bsparks" id="bsparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="bmotes" id="bmotes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
@@ -1871,7 +1877,8 @@ function muteItem(it) {
 let nudgeItem = null, nudgeStep = '', nudgeChimes = [];
 function openNudge(it, now, step) {
   if (PAGES[pageIndex] === 'buddy' && !resting) {   // on Amber's page the alert is Amber's: it calls you, rings, and waits for an answer
-    const acts = [...(it.kind === 'task' ? [{ k: 'done', label: 'Done', ok: true }] : []), { k: 'snooze', label: 'Snooze 10 min' }, { k: 'mute', label: 'Don’t remind' }, { k: 'quiet', label: 'Quiet 1 h' }, { k: 'dismiss', label: 'Got it' }];
+    const task = it.kind === 'task';   // three at most in view; the rest behind "…"
+    const acts = [task ? { k: 'done', label: 'Done', ok: true } : { k: 'dismiss', label: 'Got it', ok: true }, { k: 'snooze', label: 'Snooze 10 min' }, { k: 'mute', label: 'Don’t remind', more: true }, { k: 'quiet', label: 'Quiet 1 h', more: true }, ...(task ? [{ k: 'dismiss', label: 'Got it', more: true }] : [])];
     let rings = [];
     buddy.remind(it, now, { acts, hold: 15 * 60, alert: true, live: true, lost: () => { rings.forEach(clearTimeout); setTimeout(() => openNudge(it, new Date(), step), 400); }, run: what => {
       rings.forEach(clearTimeout);
@@ -1881,7 +1888,7 @@ function openNudge(it, now, step) {
       else if (what === 'quiet') setQuiet(60);
       else if (what === 'mute') muteItem(cur);
     } });
-    chime(true); rings = [45e3, 120e3].map(d => setTimeout(() => chime(true), d));
+    chime(true); rings = [45e3, 120e3, 300e3, 600e3].map(d => setTimeout(() => chime(true), d));   // it asks again, and again at 5 and 10 minutes
     return;
   }
   nudgeItem = it; nudgeStep = step;
@@ -4016,7 +4023,7 @@ const buddy = (() => {
   // u_m maps the screen into it, which is how it squashes and stretches. A pseudo-normal from the nearest point on
   // the stadium's spine makes it read as a solid: darker toward the edge, a rim lit from inside, a softbox reflection.
   const FS = `precision highp float;
-uniform vec2 u_res, u_c, u_core, u_ring; uniform float u_t, u_L, u_r, u_floor, u_dark, u_gl, u_cf, u_lean;
+uniform vec2 u_res, u_c, u_core, u_ring; uniform float u_t, u_L, u_r, u_floor, u_dark, u_gl, u_cf, u_lean, u_sz;
 uniform mat2 u_m; uniform vec3 u_k, u_ex; uniform vec4 u_e1, u_e2;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -4031,7 +4038,7 @@ float eyeD(vec2 s, vec4 e){
   return mix(b, ad, abs(u_ex.x));
 }
 vec3 ramp(float h){
-  vec3 c=mix(vec3(.02,.004,0.), vec3(.5,.06,0.), smoothstep(.02,.32,h));   // embers' red, then orange, gold, and a white-gold heart
+  vec3 c=mix(vec3(.02,.004,0.), vec3(.35,.04,0.), smoothstep(.02,.3,h));   // embers' red, then orange, gold, and a white-gold heart
   c=mix(c, vec3(.98,.32,.02), smoothstep(.25,.62,h));
   c=mix(c, vec3(1.,.66,.14), smoothstep(.55,.92,h));
   return mix(c, vec3(1.,.9,.62), smoothstep(.95,1.4,h));
@@ -4050,8 +4057,7 @@ void main(){
   col+=amber*G*.035*exp(-dot(wl,wl))*step(p.y,u_floor);
   if(p.y>u_floor){
     vec2 dl=(p-vec2(u_c.x,u_floor+r*.25))/vec2(r*2.,r*.7);
-    float grain=.75+.25*fbm(vec2(p.x/(r*1.7),(p.y-u_floor)/(r*.06)));
-    col+=amber*G*.10*exp(-dot(dl,dl))*grain*u_k.z;
+    col+=amber*G*.16*exp(-dot(dl,dl))*u_k.z;
   }
   col+=amber*G*.28*exp(-abs(p.y-u_floor)/1.2)*exp(-pow((p.x-u_c.x)/(r*2.4),2.))*u_k.z;
   // the desk: a pool of light under it and a dim reflection, both fading as it rises
@@ -4071,17 +4077,20 @@ void main(){
     f2=smoothstep(.2,.8,f2);
     vec2 cp=(s-u_core)/r;
     float heat=.1*E*(.5+.5*f2)+E*(exp(-dot(cp,cp)*mix(1.35,.9,u_cf))*(.5+.75*f2)*mix(1.,smoothstep(r*1.05,r*.75,length(s-vec2(-u_L,0.))),u_cf)+.1*f2);   // settled in the capsule, the light keeps to the cap
-    // a flame: rooted low in the glass, tongues licked upward by turbulence, narrowing as it climbs, leaning away from where it's going
-    vec2 fu=(s-vec2(-u_L+u_core.x*.25*(1.-smoothstep(0.,r,u_L)),0.))/r; float fy=-fu.y, hg=clamp((fy+.86)/1.2,0.,1.);
-    float n1=fbm(vec2(fu.x*2.1, fy*1.5-u_t*1.5)), n2=fbm(vec2(fu.x*4.6, fy*3.1-u_t*2.7)+n1*1.3);
-    float xd=fu.x+(n1-.5)*.55*hg-u_lean*hg*hg, wd=mix(.86,.08,pow(hg,.75));
-    float body=1.-smoothstep(wd*.78,wd,abs(xd));
-    float tg=.5+.5*sin(xd*11.+n1*5.+u_t*1.3);                         // several tongues side by side, each with its own flicker
-    body*=smoothstep(-.04,.08,n2*.85+tg*.38+.38-hg*1.15);             // the top tears into tongues
-    float base=smoothstep(-1.,-.72,fy);
-    float flame=body*base*(.95-.32*hg)*(.8+.4*n2);
-    float coreF=exp(-(xd*xd/.04+pow(fy+.62,2.)/.035));              // a white-hot root
-    heat=max(heat*.5, E*(flame*.78+coreF*.42))+heat*.2+E*.06*(1.-length(fu));
+    // a flame: soft density, not a shape. A front flame scrolled upward by turbulence and a dimmer, slower one
+    // behind it; it stays low, under the eyes, white only at its very root; tongues fade out as they rise.
+    vec2 fu=(s-vec2(-u_L+u_core.x*.2*(1.-smoothstep(0.,r,u_L)),0.))/r; float fy=-fu.y;
+    float n1=fbm(vec2(fu.x*2.,fy*1.8-u_t*1.2)), n2=fbm(vec2(fu.x*4.2,fy*3.6-u_t*2.1)+n1*.9);
+    float hf=clamp((fy+.84)/.66,0.,1.);
+    float xd=fu.x+(n1-.5)*.34*hf+.08*sin(u_t*1.7+fy*3.)*hf-u_lean*hf*hf*.35;
+    float wf=mix(.34,.03,pow(hf,.7));
+    float front=smoothstep(wf+.2,wf-.06,abs(xd))*(1.-.45*smoothstep(0.,wf+.2,abs(xd)))*smoothstep(-.97,-.78,fy)*(1.-smoothstep(.5,1.1,hf+(n2-.5)*.55));
+    front*=.7+.5*n2;
+    float m1=fbm(vec2(fu.x*1.3+4.,fy*1.2-u_t*.55)), hb=clamp((fy+.88)/.85,0.,1.), wb=mix(.62,.1,hb);
+    float behind=smoothstep(wb+.2,wb-.05,abs(fu.x+(m1-.5)*.3*hb))*smoothstep(-.97,-.74,fy)*(1.-smoothstep(.45,1.05,hb+(m1-.5)*.4));
+    float root=exp(-(xd*xd/.028+pow(fy+.76,2.)/.01));
+    float big=smoothstep(.3,.6,u_sz);   // at dot size it is only an ember
+    heat=max(heat*.55, min(.9, E*big*(front*.72+behind*.34)))+heat*.18+E*big*root*.26+E*.05*(1.-length(fu));   // only the root runs white
     vec2 ue=(s-vec2(-u_L,r*.12))/r; heat*=1.-.4*exp(-dot(ue,ue)/.06);   // a quiet patch under the eyes: no light parks there as a "nose"
     heat*=1.-u_dark*smoothstep(r*.85,r*1.5,length(s-vec2(-u_L,0.)))*.85;   // dark glass behind the words
     float pk=smoothstep(0.,r,u_L);   // as a capsule: the face keeps its own light, and warms the glass near it
@@ -4097,7 +4106,7 @@ void main(){
     float lo=smoothstep(.72,.97,ln)*smoothstep(.2,.8,dot(n.xy/max(ln,1e-3),vec2(.6,.8)))*(1.-st);   // and a fainter glint low on the other side
     float e1=eyeD(s,u_e1), e2=eyeD(s,u_e2), ed=min(e1,e2);
     float em=clamp(.5-ed,0.,1.)*u_ex.z;
-    g*=1.-.4*exp(-max(ed,0.)/(r*.07));   // a little shade round the eyes, so they read against bright light
+    g*=1.-.45*exp(-max(ed,0.)/(r*.05));   // a little shade round the eyes, so they read against bright light
     g+=amber*u_ex.z*exp(-max(ed,0.)/(r*.045))*.4;
     g=mix(g, vec3(1.,.93,.8), em);
     g+=(vec3(1.,.97,.92)*(spec*.35+sb*.14)+vec3(1.,.8,.55)*lo*.08)*u_gl;
@@ -4118,7 +4127,7 @@ void main(){
       const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
       P = { p, a: gl.getAttribLocation(p, 'a'), u: {} };
-      for (const n of ['res', 'c', 'core', 'ring', 't', 'L', 'r', 'floor', 'dark', 'gl', 'cf', 'lean', 'm', 'k', 'ex', 'e1', 'e2']) P.u[n] = gl.getUniformLocation(p, 'u_' + n);
+      for (const n of ['res', 'c', 'core', 'ring', 't', 'L', 'r', 'floor', 'dark', 'gl', 'cf', 'lean', 'sz', 'm', 'k', 'ex', 'e1', 'e2']) P.u[n] = gl.getUniformLocation(p, 'u_' + n);
     } else gl = null;
   }
   if (!gl) ctx2 = cv.getContext('2d');
@@ -4213,7 +4222,7 @@ void main(){
   const inMins = ms => { const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60); return 'in ' + (h ? `${h} h ${m % 60} min` : `${m} min`); };   // one way to say how long, everywhere
   function dayFrac(d) { return dayRange ? clamp((d - dayRange[0]) / (dayRange[1] - dayRange[0]), 0, 1) : 0; }
   // the window's sky, from the day's prayers: night, dawn from fajr, day from sunrise, gold toward maghrib, dusk, night again
-  const winEl = $('#bwin');
+  const winEl = $('#bwin'), deskEl = $('#bdesk');
   function skyStep(now, list) {
     const at = k => (list.find(p => p.k === k) || {}).time, H_ = 3600e3;
     const fj = at('fajr'), sr = at('sunrise'), mg = at('maghrib'), ish = at('isha');
@@ -4227,6 +4236,7 @@ void main(){
       else if (t >= +mg && t < +ish) { const k = (t - mg) / (ish - mg); s1 = mix('#2a2240', '#060a1a', k); s2 = mix('#b8502a', '#141228', k); stars = k; }
       else { orb = { x: .7, y: .25, c: '#e8ecff', g: 'rgba(200,210,255,.25)' }; }   // the moon
     }
+    deskEl.style.setProperty('--cast', s2 + '30');   // the sky's colour falls on the desk
     winEl.style.setProperty('--sky1', s1); winEl.style.setProperty('--sky2', s2); winEl.style.setProperty('--stars', stars.toFixed(2));
     const o = $('.orb', winEl); o.style.opacity = orb ? '1' : '0';
     if (orb) { o.style.left = (orb.x * 100).toFixed(1) + '%'; o.style.top = (orb.y * 100).toFixed(1) + '%'; winEl.style.setProperty('--orbc', orb.c); winEl.style.setProperty('--orbg', orb.g); }
@@ -4315,13 +4325,14 @@ void main(){
       s.cy = H * .47;
       noteEl.style.setProperty('--ts', s.ts.toFixed(1) + 'px'); noteEl.style.width = ''; noteEl.style.maxWidth = ((W * .9 - s.rp * 2.6) / D).toFixed(0) + 'px';
       noteEl.innerHTML = `<div class="bsub">${esc(s.sub || '')}</div><div class="btitle" dir="${dirOf(s.text)}">${esc(s.text)}</div>`
-        + (s.acts ? `<div class="bact">${s.acts.map((a, i) => `<button type="button" data-a="${i}"${a.ok ? ' class="ok"' : ''}>${esc(a.label)}</button>`).join('')}</div>` : '');
+        + (s.acts ? `<div class="bact">${s.acts.map((a, i) => `<button type="button" data-a="${i}" class="${a.more ? 'x' : 'p'}${a.ok ? ' ok' : ''}">${esc(a.label)}</button>`).join('')}${s.acts.some(a => a.more) ? '<button type="button" class="mo" data-more aria-label="More">…</button>' : ''}</div>` : '');
       const tl = $('.btitle', noteEl), sr = document.createRange(); sr.selectNodeContents($('.bsub', noteEl)); const sw = Math.ceil(sr.getBoundingClientRect().width), maxW = Math.floor(parseFloat(noteEl.style.maxWidth));   // (a clamped title's own width is no guide)
       const lines = w => { noteEl.style.width = w + 'px'; return Math.round(tl.scrollHeight / (s.ts * 1.08)); };
       const n0 = lines(maxW); let lo = Math.max(40, sw), hi = maxW;
       while (hi - lo > 2) { const mid = (lo + hi) >> 1; if (lines(mid) <= n0) hi = mid; else lo = mid; }   // as narrow as it goes without another line
       if (n0 <= 1) { tl.style.whiteSpace = 'nowrap'; hi = tl.scrollWidth; }   // one line stays one line
-      const aw = s.acts ? Math.ceil($('.bact', noteEl).getBoundingClientRect().width) : 0;
+      let aw = 0;
+      if (s.acts) { const ba = $('.bact', noteEl); aw = ba.getBoundingClientRect().width; ba.classList.add('more'); aw = Math.ceil(Math.max(aw, ba.getBoundingClientRect().width)); ba.classList.remove('more'); }
       const cw = Math.ceil(Math.max(hi, sw, aw) + 6) * D;
       noteEl.style.width = (cw / D).toFixed(1) + 'px';
       if (tl.scrollHeight > s.ts * 1.6) s.rp *= 1.15;   // two lines: a taller capsule
@@ -4374,22 +4385,30 @@ void main(){
       if (show.alert && t > .4 && (show.pings < 3 ? t > .4 + show.pings * 1.4 : (t - .4) % 20 < .02 && b.ringA < .02)) { show.pings++; b.ring = 0; b.ringA = .25; }   // three calls, then one now and then while it waits
     }
     if (t > bk_ + OUT + .2) {   // home again, and pleased with itself
+      if (show.live && !show.answered && !show.cut) { const tx = show.text; setTimeout(() => present({ kind: 'task', text: tx, sub: 'Missed · ' + hm(new Date()), hold: 8 }, true), 0); }
       show = null; gapUntil = T + 1.2; mode = 'home'; happyT = T + 1.3;
       clockEl.classList.remove('big', 'dozy'); noteEl.className = 'bnote';
     }
   }
   noteEl.addEventListener('pointerdown', e => e.stopPropagation());   // a press on an answer is not a swipe
   noteEl.addEventListener('click', e => {
-    const btn = e.target.closest('[data-a]'), sh = show;
-    if (!btn || !sh || !sh.acts || sh.answered || !noteEl.classList.contains('in')) return;
+    const sh = show;
+    if (!sh || !sh.acts || sh.answered || !noteEl.classList.contains('in')) return;
+    if (e.target.closest('[data-more]')) { $('.bact', noteEl).classList.add('more'); touched = T; return; }
+    const btn = e.target.closest('[data-a]'); if (!btn) return;
     const a = sh.acts[+btn.dataset.a]; sh.answered = a.k; touched = T;
     try { sh.run && sh.run(a.k); } catch {}
-    if (a.k === 'done') { happyT = T + 2.2; flare = 1.2; b.ring = 0; b.ringA = .3; burst(14); blip(660, 1320, .18, .02); setTimeout(() => blip(990, 1980, .2, .016), 130); }   // pleased for you
-    else if (a.k === 'mute' || a.k === 'quiet') { squeezeT = T + .5; }
+    if (a.k === 'done') {   // pleased for you, and it says so before it folds up
+      happyT = T + 2.2; flare = 1.2; b.ring = 0; b.ringA = .3; burst(14); blip(660, 1320, .18, .02); setTimeout(() => blip(990, 1980, .2, .016), 130);
+      const sb = $('.bsub', noteEl); if (sb) sb.textContent = 'Done ✓';
+      $('.bact', noteEl).classList.add('spent');
+      setTimeout(() => { if (show === sh) endShow(); }, 850); return;
+    }
+    if (a.k === 'mute' || a.k === 'quiet') { squeezeT = T + .5; }
     else { b.vimp += 1.2; happyT = T + .9; }
     endShow();
   });
-  function endShow() { if (show && ts() < back()) show.hold = Math.max(0, ts() - IN); queue.length = 0; }
+  function endShow() { if (show) show.cut = true; if (show && ts() < back()) show.hold = Math.max(0, ts() - IN); queue.length = 0; }
 
   /* ---------- a frame of life ---------- */
   function update(dt) {
@@ -4505,6 +4524,7 @@ void main(){
       { const t = ts(); gl.uniform1f(u.cf, mode === 'pill' ? sstep(.95, 1.6, t) * (1 - sstep(back(), back() + .3, t)) : 0); }
       gl.uniformMatrix2fv(u.m, false, new Float32Array(M));
       gl.uniform2f(u.core, b.cx, b.cy); gl.uniform2f(u.ring, b.ring, b.ringA);
+      gl.uniform1f(u.sz, b.rad / R0);
       gl.uniform1f(u.lean, clamp(b.vx / (R0 * 7), -.7, .7));
       gl.uniform3f(u.k, b.E, b.G * (.95 + .03 * Math.sin(T * 13.1) + .03 * Math.sin(T * 7.7 + 1)), fk);   // firelight flickers
       gl.uniform3f(u.ex, ey.arc, ey.th, 1);
@@ -4610,7 +4630,9 @@ void main(){
       moteStep(Math.min(dt, 1 / 20)); sparkStep(Math.min(dt, 1 / 20));
       dayStep();
       dayEl.style.transform = `translate(${(shX() / D).toFixed(1)}px,${(floorY() / D).toFixed(1)}px)`;   // the day lies along the desk's edge
-      winEl.style.transform = `translate(${(shX() * .5 / D).toFixed(1)}px,${(shY() * .5 / D).toFixed(1)}px)`;
+      winEl.style.transform = `translate(${(shX() * .5 / D + 8 * Math.sin(T * TAU / 600)).toFixed(1)}px,${(shY() * .5 / D + 6 * Math.cos(T * TAU / 760)).toFixed(1)}px)`;   // it never sits on one spot of the screen
+      winEl.classList.toggle('dim', rest > .5 || !!(show && show.kind === 'task') || !!breath);
+      { const tp = (floorY() / D).toFixed(0) + 'px'; if (deskEl.style.top !== tp) deskEl.style.top = tp; }   // it ends at the screen's edge: nothing may hang below it
       dayEl.style.opacity = !dayRange ? '0' : show && show.kind === 'time' ? '.45' : '1';
       dayEl.classList.toggle('quiet', !!(show || breath || held));   // its words step aside while Amber is saying something
       if (rest > .8 && !show && !ptr && (half = !half)) return;   // dozing: half the frames are plenty
