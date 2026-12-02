@@ -328,7 +328,7 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .app[data-page="buddy"]{grid-template-rows:0 minmax(0,1fr) 0;padding:0}
 .app[data-page="buddy"] .top,.app[data-page="buddy"] .dock{opacity:0;pointer-events:none;overflow:hidden;min-height:0;padding:0}
 #p-buddy{padding:0}
-#buddy{display:block;width:100%;height:100%;touch-action:none;transition:opacity 4s}
+#buddy{display:block;width:100%;height:100%;touch-action:none;transition:opacity 8s ease}
 
 /* ---------- dock ---------- */
 .dock{display:flex;justify-content:center;gap:clamp(14px,4vw,34px);padding-top:8px;font-size:12px}
@@ -3886,7 +3886,7 @@ const buddy = (() => {
   let W = 0, H = 0, D = 1, R = 40, desk = 0, acc = '#94e2d5', accAt = -9, T = 0, shown = false, font = 'sans-serif';
   const F = { open: 1, happy: 0, smile: .35, mouth: 0, blush: .16, squint: 0, wide: 0, dizzy: 0, cross: 0 };   // the face, eased toward each mood
   const b = { x: null, y: 0, vx: 0, vy: 0, s: 1, sv: 0, lean: 0, lv: 0, ang: 0, av: 0, crouch: 0, fk: 0, lx: 0, ly: 0, tlx: 0, tly: 0,
-    lookAt: 0, blinkT: -1, blinkAt: 2, la: .9, ra: -.9, held: false, walkTo: null, prep: null, nextIdea: 4, happy: 0, joy: 0, dizzy: 0,
+    lookAt: 0, blinkT: -1, blinkAt: 2, la: .9, ra: -.9, held: false, lav: 0, rav: 0, hand: null, walkTo: null, prep: null, nextIdea: 4, happy: 0, joy: 0, dizzy: 0,
     grumpy: 0, shy: 0, wave: 0, rub: 0, sigh: 0, hum: 0, yawn: 0, task: null, sleep: false, sleepy: false, touched: 0, breath: null,
     say: '', sayAt: 0, sayUntil: 0, sayN: 0, kick: 0, petPath: 0, petTime: 0, zAt: 0, throws: [], curious: 0, cx: 0, w: 0, h: 0, face: 1 };
   const ball = { x: null, y: 0, vx: 0, vy: 0, rot: 0, held: false, played: -99 };
@@ -3895,6 +3895,7 @@ const buddy = (() => {
   const fly = { on: false, x: 0, y: 0, vx: 0, vy: 0, next: 20, until: 0, sit: 0, sitUntil: 0, seed: 0, perch: false };
   const fx = [], motes = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random(), p: rand(0, TAU), s: rand(.4, 1) }));
   let ptr = null, lastTap = -9;
+  const drift = { x: 0, y: 0 };   // the slow anti-burn-in drift of the whole scene
 
   const rgba = (hex, a) => { const h = hex.replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, c => c + c) : h, 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
   const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
@@ -3957,7 +3958,8 @@ const buddy = (() => {
     return hit;
   }
   function land(hit, vx0) {
-    b.sv -= Math.min(7, hit / R * .26); b.lv += vx0 / (R * 3); b.flip = false;
+    if (b.flip) { b.av = 0; b.ang = 0; b.vy = 0; b.y = 0; b.sv -= 3; }   // a flip sticks its landing
+    b.av *= .2; b.sv -= Math.min(7, hit / R * .26); b.lv += vx0 / (R * 3); b.flip = false;
     b.ang = Math.atan2(Math.sin(b.ang), Math.cos(b.ang));
     if (Math.abs(b.x - plantX()) < b.w * .6 + R * .3) plant.wv += (b.x < plantX() ? 1 : -1) * 4;
     if (hit > R * 9 && b.throws.some(t => T - t < 4)) bonk(b.x, desk);
@@ -4087,7 +4089,8 @@ const buddy = (() => {
   }
   function flyLife(dt) {
     if (!fly.on) {
-      if (T > fly.next && (!b.sleep || Math.random() < .5) && !b.breath && !b.held && !b.task && T - ball.played > 25 && !reduce)
+      if (T > fly.next && b.sleep && Math.random() < .5) { fly.next = T + rand(45, 100); return; }   // half the time it lets a sleeper be
+      if (T > fly.next && !b.breath && !b.held && !b.task && T - ball.played > 25 && !reduce)
         Object.assign(fly, { on: true, x: Math.random() < .5 ? -10 : W + 10, y: H * rand(.2, .45), vx: 0, vy: 0, until: T + rand(18, 28), seed: rand(0, 99), perch: false, sit: b.sleep ? T + rand(3, 6) : Math.random() < .45 ? T + rand(5, 10) : 1e9 }), fly.next = T + 1e9;
       return;
     }
@@ -4165,7 +4168,8 @@ const buddy = (() => {
     const wob = Math.sin(T * 2.2) * .05;
     let la = .7 + wob, ra = .7 + wob;
     if (b.held || T < b.dizzy) { la = 2.5 + Math.sin(T * 9) * .35; ra = 2.5 + Math.sin(T * 9 + 1) * .35; }
-    else if (b.y > 0 || b.prep) { la = ra = b.prep ? .35 : 1.75; }
+    else if (b.prep) la = ra = .35;
+    else if (b.y > 0) la = ra = 1.2 + clamp(-b.vy / (R * 6), -.5, .7);   // trailing low on the way up, floating up on the way down
     else if (T < b.rub) { la = ra = -2.1 + Math.sin(T * 16) * .15; }   // rubbing its eyes
     else if (T < b.shy) { la = ra = -2.25; }                            // hands over its face
     else if (b.yawn > T || breathK() > .4) { la = ra = 2.75; }
@@ -4173,8 +4177,9 @@ const buddy = (() => {
     else if (T < b.happy) { la = 1.45 + Math.sin(T * 14) * .3; ra = 1.45 + Math.sin(T * 14 + 1.5) * .3; }
     else if (T < b.grumpy) { la = ra = -.35; }                          // arms folded in a huff
     if (T < b.wave && !b.held) ra = 2.55 + Math.sin(T * 12) * .45;
-    if (b.task && b.task.until && b.task.kind !== 'sniff') { if (b.face > 0) ra = 2.2; else la = 2.2; }   // reaching for the glass or over the plant
-    const ak = 1 - Math.exp(-dt * 12); b.la += (la - b.la) * ak; b.ra += (ra - b.ra) * ak;
+    if (b.task && b.task.until && b.task.kind !== 'sniff') { const a = b.task.kind === 'drink' ? -1.75 : 2.2; if (b.face > 0) ra = a; else la = a; }   // reaching for the glass or over the plant
+    { const n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;   // a light spring, so they overshoot a little
+      for (let i = 0; i < n; i++) { b.lav += ((la - b.la) * 220 - b.lav * 16) * h; b.rav += ((ra - b.ra) * 220 - b.rav * 16) * h; b.la += b.lav * h; b.ra += b.rav * h; } }
     // the glass rises to its mouth and goes back down
     const drinking = b.task && b.task.kind === 'drink' && b.task.until && T - b.task.start < 2.2;
     glass.lift += ((drinking ? 1 : 0) - glass.lift) * (1 - Math.exp(-dt * 5));
@@ -4255,10 +4260,15 @@ const buddy = (() => {
     x.beginPath(); x.moveTo(-gw * .5, -gh); x.lineTo(-gw * .4, 0); x.lineTo(gw * .4, 0); x.lineTo(gw * .5, -gh); x.stroke();
     x.restore();
   }
-  function drawGlass() {
-    const k = ease(clamp(glass.lift, 0, 1)), mouthX = b.x + b.face * b.w * .2, mouthY = desk - b.y - b.h * .12;
-    const gx = glassX() + (mouthX - glassX()) * k, gy = desk + (mouthY - desk) * k;
-    glassShape(gx, gy, 1 - .2 * k, glass.level, glass.tilt - b.face * k * .9);
+  function drawGlass() {   // on the desk, or in its hand at the corner of its mouth, tipping as it gulps
+    const k = ease(clamp(glass.lift, 0, 1)), hand = b.hand && glass.lift > .02 ? b.hand : { x: glassX(), y: desk - R * .2 };
+    const gx = glassX() + (hand.x - glassX()) * k, gy = desk + (hand.y + R * .2 - desk) * k;
+    const glug = b.task && b.task.kind === 'drink' && b.task.until ? Math.sin((T - b.task.start) * 6) : 0;
+    glassShape(gx, gy, 1 - .2 * k, glass.level, glass.tilt - b.face * k * (.6 + .3 * glug));
+    if (k > .3 && b.hand) {   // the hand in front of the glass
+      x.globalAlpha = Math.min(1, (k - .3) * 3); x.fillStyle = '#202024'; x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = Math.max(1, D);
+      x.beginPath(); x.arc(b.hand.x, b.hand.y, b.hand.r, 0, TAU); x.fill(); x.stroke(); x.globalAlpha = 1;
+    }
   }
   function drawBall() {
     const r = br(), cx = ball.x, cy = desk - ball.y - r;
@@ -4281,8 +4291,9 @@ const buddy = (() => {
   function limb(side, sx, sy, ang, len, lw) {   // a soft arm with a round hand; ang: 0 down, π/2 out, π up, < 0 inward
     const ex = sx + side * Math.sin(ang) * len, ey = sy + Math.cos(ang) * len;
     x.lineCap = 'round';
-    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = lw + 2.4 * D; x.beginPath(); x.moveTo(sx, sy); x.lineTo(ex, ey); x.stroke();
-    x.strokeStyle = '#1c1c20'; x.lineWidth = lw; x.beginPath(); x.moveTo(sx, sy); x.lineTo(ex, ey); x.stroke();
+    const qx = (sx + ex) / 2, qy = (sy + ey) / 2 + R * .08;   // bowed a little toward gravity: jelly, not wire
+    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = lw + 2.4 * D; x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(qx, qy, ex, ey); x.stroke();
+    x.strokeStyle = '#1c1c20'; x.lineWidth = lw; x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(qx, qy, ex, ey); x.stroke();
     x.fillStyle = '#202024'; x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = Math.max(1, D);
     x.beginPath(); x.arc(ex, ey, lw * .6, 0, TAU); x.fill(); x.stroke();
     return { x: ex, y: ey };
@@ -4347,19 +4358,21 @@ const buddy = (() => {
         for (let i = 0; i < 30; i++) { const a = i * .45 + T * 10 * s, r = ew * .05 * i / 1.6 * F.dizzy; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
         x.stroke(); x.globalAlpha = 1 - F.dizzy; x.lineWidth = ew * .5;
       }
-      const eh = eF * open;
-      if (eh > ew * .3) {
+      const eh = eF * open, ea = clamp((eh / ew - .2) / .2, 0, 1), ga0 = x.globalAlpha;
+      if (ea > 0) {
+        x.globalAlpha = ga0 * ea * ea * (3 - 2 * ea);
         const top = cy - eh / 2 + (eF - eh) * .2;
         x.beginPath(); x.roundRect ? x.roundRect(cx - ew / 2, top, ew, eh, ew / 2) : x.ellipse(cx, cy, ew / 2, eh / 2, 0, 0, TAU); x.fill();
         x.fillStyle = 'rgba(0,0,0,.5)';
         x.beginPath(); x.arc(cx + b.lx * ew * .18, top + eh * .3 + b.ly * eh * .12, ew * .17, 0, TAU); x.fill();
+        x.globalAlpha = ga0;
       }
       const closed = clamp(1 - eh / (ew * .7), 0, 1) * (1 - F.happy);
       const ga = 1 - F.dizzy;
       if (closed > .02) { x.globalAlpha = closed * ga; x.beginPath(); x.arc(cx, cy - ew * .35, ew * .8, .22 * Math.PI, .78 * Math.PI); x.stroke(); }
       if (F.happy > .02) { x.globalAlpha = F.happy * ga; x.beginPath(); x.arc(cx, cy + ew * .6, ew * .95, 1.2 * Math.PI, 1.8 * Math.PI); x.stroke(); }
       x.globalAlpha = 1;
-      if (F.squint > .02 && eh > ew * .3) {   // a cross brow: a dark lid sloping down toward the middle
+      if (F.squint > .02 && ea > .5) {   // a cross brow: a dark lid sloping down toward the middle
         x.fillStyle = '#1c1c20'; const k = F.squint, inn = -s;
         x.beginPath(); x.moveTo(cx - ew, cy - eF); x.lineTo(cx + ew, cy - eF);
         x.lineTo(cx + inn * ew * .6, cy - eF * .5 + eF * .42 * k); x.lineTo(cx - inn * ew * .6, cy - eF * .5 + eF * .05 * k); x.closePath(); x.fill();
@@ -4385,6 +4398,7 @@ const buddy = (() => {
     x.globalAlpha = 1;
     for (const [side, a] of front) {
       const hand = limb(side, side * w * .46, shY, a, armL(a), lw);
+      if (side === b.face) { const pt = x.getTransform().transformPoint(new DOMPoint(hand.x, hand.y)); b.hand = { x: pt.x - drift.x, y: pt.y - drift.y, r: lw * .6 }; }
       if (task && b.task.kind === 'water' && side === b.face) {   // a little hairline watering can, tipped over the plant
         x.save(); x.translate(hand.x, hand.y); x.rotate(side * .5);
         x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = Math.max(1, D * 1.1); x.fillStyle = '#0b0b0d';
@@ -4444,7 +4458,7 @@ const buddy = (() => {
   }
 
   /* ---------- touch ---------- */
-  const local = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * D, y: (e.clientY - r.top) * D }; };
+  const local = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * D - drift.x, y: (e.clientY - r.top) * D - drift.y }; };
   const onBody = p => { const cx = b.x, cy = desk - b.y - b.h / 2; return ((p.x - cx) / (b.w * .6)) ** 2 + ((p.y - cy) / (b.h * .62)) ** 2 < 1; };
   const onBall = p => Math.hypot(p.x - ball.x, p.y - (desk - ball.y - br())) < br() * 1.7;
   const onPlant = p => Math.abs(p.x - plantX()) < R * .7 && p.y > desk - R * (1.1 + .17 * B.leaves) && p.y < desk + R * .2;
@@ -4467,8 +4481,8 @@ const buddy = (() => {
     const far = Math.hypot(p.x - ptr.x0, p.y - ptr.y0);
     if (ptr.target === 'body') {
       if (ptr.mode === 'tap' && far > 12 * D) {
-        const dx = p.x - ptr.x0, dy = p.y - ptr.y0, fast = far / Math.max(.016, T - ptr.t0) > R * 6;
-        ptr.mode = dy < -Math.abs(dx) * .8 || fast || !onBody(p) ? 'grab' : 'pet';   // lifting it, or a quick pull, picks it up
+        const dx = p.x - ptr.x0, dy = p.y - ptr.y0, fast = far / Math.max(.016, T - ptr.t0) > R * 10;
+        ptr.mode = dy < -Math.abs(dx) * .8 || (fast && dy < 0) || !onBody(p) ? 'grab' : 'pet';   // lifting it (or a quick pull up) picks it up
       }
       if (ptr.mode === 'breathe' && far > R * .8) { endBreath(); ptr.mode = 'grab'; }
       if (ptr.mode === 'pet') {
@@ -4555,9 +4569,9 @@ const buddy = (() => {
       }
       update(dt);
       x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
-      x.translate(Math.sin(T * TAU / 600) * 6 * D, Math.sin(T * TAU / 840) * 3 * D);
+      drift.x = Math.sin(T * TAU / 600) * 6 * D; drift.y = Math.sin(T * TAU / 840) * 3 * D; x.translate(drift.x, drift.y);
       const dimTo = b.sleep && T - b.sleptAt > 1200 ? .6 : 1;
-      if (cv.style.opacity !== String(dimTo)) cv.style.opacity = dimTo;
+      if (cv.style.opacity !== String(dimTo)) { cv.style.transition = `opacity ${dimTo < 1 ? 8 : .6}s ease`; cv.style.opacity = dimTo; }
       drawDesk(); drawPlant(); drawBall(); if (glass.lift <= .05) drawGlass(); drawBuddy(); if (glass.lift > .05) drawGlass(); drawFly(); drawFx(); drawSay();
     },
     away() { if (shown) { shown = false; B.seen = Date.now(); save(); } },
