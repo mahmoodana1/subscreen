@@ -3996,7 +3996,7 @@ const buddy = (() => {
       const c = creature(); c.windup && c.windup();
     }
   }
-  if (document.fonts) document.fonts.ready.then(() => reform());   // in case a show was laid out in the fallback font
+  if (document.fonts) document.fonts.ready.then(() => { if (show && T - show.t0 < SHOW_IN * .5) reform(true); });   // in case a show was laid out in the fallback font
   function reform(restart) { if (!show) return; if (restart) show.t0 = T; const c = creature(); show.data = c.form ? c.form(show) : null; if (show.data) show.data.who = kind; }
   const ceiling = () => show ? show.cy + show.size * .4 : 0;   // while it shows the words, it keeps below them
   function wordsK() {   // the solid words and the caption: only once the pieces have arrived, gone before they leave
@@ -4280,7 +4280,7 @@ const buddy = (() => {
             float a=smoothstep(-1.,1.,(f-TH)/gn);
             if(a<=0.)discard;
             vec2 n2=-g/gn;
-            float h=smoothstep(0.,2.2,f-TH);   /* a gentle dome, not a plateau: the reflection runs across it */
+            float h=f2>f1?smoothstep(0.,.9,f-TH):smoothstep(0.,2.2,f-TH);   /* a gentle dome, not a plateau: the reflection runs across it */
             vec3 n=normalize(vec3(n2*(1.-h)*1.5,h*.8+.2));
             vec3 r=reflect(vec3(0.,0.,-1.),n);
             float up=-r.y+.12;
@@ -4288,7 +4288,7 @@ const buddy = (() => {
             vec3 grd=mix(vec3(.22,.22,.25),vec3(.08,.08,.09),smoothstep(0.,-.6,up)) + u_acc*.12; /* ...a darker floor */
             vec3 env=up>0.?sky:grd;
             env=mix(env,vec3(.9,.91,.94),smoothstep(.8,1.,r.z)*.8);
-            env*=.88+.24*smoothstep(0.,u_res.x,gl_FragCoord.x+p.y*.3+sin(u_t*.2)*u_res.x*.2);   /* a slow drift of light across it */   /* what faces you catches the light behind you, not the horizon */
+            env*=(f2>f1?.95:.88)+(f2>f1?.1:.24)*smoothstep(0.,u_res.x,gl_FragCoord.x+p.y*.3+sin(u_t*.2)*u_res.x*.2);   /* a slow drift of light across it */   /* what faces you catches the light behind you, not the horizon */
             env*=1.-.82*exp(-up*up*90.);                                                       /* and the dark line of the horizon between them */
             env*=.85+.15*smoothstep(-.6,.6,r.x);
             env+=vec3(1.)*smoothstep(.94,.99,dot(r,normalize(vec3(-.4,-.7,.6))))*.9;
@@ -4446,6 +4446,7 @@ const buddy = (() => {
       head: { pv: [.18, -.86], rel: true, tris: [[[-.18, -.02], [.08, .06], [.06, -.28], O2], [[.06, -.28], [.08, .06], [.44, -.08], O1], [[.08, .06], [.44, -.08], [.2, .14], C1], [[.34, -.15], [.6, -.06], [.42, -.02], O1], [[.55, -.1], [.62, -.06], [.56, -.02], K1], [[-.14, -.16], [.02, -.26], [-.12, -.66], O2], [[-.135, -.52], [-.075, -.52], [-.12, -.66], K1], [[0, -.27], [.17, -.3], [.07, -.74], O3], [[.035, -.58], [.115, -.58], [.07, -.74], K1]] },
     };
     const EYE = [.21, -.12];
+    const EB = { x: -.06, y: -.21 }, EF = { x: .085, y: -.285, front: true }, EARS = { 5: EB, 6: EB, 7: EF, 8: EF };   // which facets are ears, and where each ear is joined on
     const f = { x: 0, y: 0, vy: 0, vx: 0, held: false, swing: 0, sv: 0, dir: 1, tx: null, crouch: 0, lie: 0, happy: 0, wag: 0, tilt: 0, ttilt: 0, ear: 0, blinkT: -9, blinkAt: 2, lookAt: 0, nextIdea: 3, flip: 0, hearts: [] };
     const SC = () => U * 1.35 * (1 + .12 * bk);
     let pieces = null;   // paper triangles while it is the words
@@ -4494,14 +4495,17 @@ const buddy = (() => {
       return { lie, cr: f.held ? 0 : cr, br, hang, head: f.tilt + lie * .5 + (airborne() && !f.held ? -.15 : 0) - hang * .4 };
     }
     // a point of one part, from fox units to the screen
-    function place(name, px, py, q) {
+    function place(name, px, py, q, ear) {
       const P = PARTS[name], [pvx, pvy] = P.pv, s = SC();
       let ang = 0, X, Y;
       if (name === 'tail') { const wag = T < f.wag || T < f.happy ? Math.sin(T * 14) * .28 : 0; ang = -.08 + Math.sin(T * 1.4) * .1 + wag - q.lie * .9 + f.swing * 1.5 + (f.held ? .6 * f.dir : 0); }
       if (name === 'head') ang = q.head;
       let qx = P.rel ? px : px - pvx, qy = P.rel ? py : py - pvy;
-      if (name === 'head' && f.held && py < -.45) { qx -= .08; qy += .1; }   // ears back: it wasn't expecting that
-      if (name === 'head' && T < f.ear && py < -.45 && px > -.03) qy += Math.sin((f.ear - T) / .35 * Math.PI) * .06;   // an ear flick
+      if (ear) {   // an ear turns as one piece about its base: back when it's lifted, a flick now and then
+        const a = (f.held ? -.5 : 0) - (T < f.ear && ear.front ? Math.sin((f.ear - T) / .35 * Math.PI) * .3 : 0);
+        const dx = qx - ear.x, dy = qy - ear.y, c = Math.cos(a), sn = Math.sin(a);
+        qx = ear.x + dx * c - dy * sn; qy = ear.y + dx * sn + dy * c;
+      }
       const ca = Math.cos(ang), sa = Math.sin(ang), rx = qx * ca - qy * sa, ry = qx * sa + qy * ca;
       if (name === 'body') { X = px; Y = py * (1 - q.cr) * (1 + q.br) * (1 + q.hang); }
       else if (name === 'head') { X = pvx + rx + q.lie * .2; Y = (pvy * (1 - q.cr) + q.lie * .25) * (1 + q.br) * (1 + q.hang) + ry; }
@@ -4510,7 +4514,7 @@ const buddy = (() => {
     }
     function partTris(name) {
       const q = pose();
-      return PARTS[name].tris.map(t => ({ p: [t[0], t[1], t[2]].map(([px, py]) => place(name, px, py, q)), c: t[3] }));
+      return PARTS[name].tris.map((t, i) => { const ear = name === 'head' ? EARS[i] : null; return { p: [t[0], t[1], t[2]].map(([px, py]) => place(name, px, py, q, ear)), c: t[3] }; });
     }
     function allTris() { return [...partTris('tail'), ...partTris('body'), ...partTris('head')]; }
     function drawTri(p, c, a = 1) {
@@ -4691,7 +4695,7 @@ const buddy = (() => {
         if (!shown) {
           shown = true; touched = T; acc = css('--accent') || acc; markPicker(); showPicker();
           mercury.show(kind === 'mercury'); creature().enter();
-          if (show === null && !queue.length) { const go_ = () => setTimeout(() => presentTime(true), 600); (document.fonts ? document.fonts.load(`500 40px ${FONT}`).then(go_, go_) : go_()); }   // say the time when you arrive
+          if (show === null && !queue.length) { const go_ = () => setTimeout(() => presentTime(true), 600); (document.fonts ? Promise.all([document.fonts.load(`500 40px ${FONT}`), document.fonts.load(`600 40px ${FONT}`)]).then(go_, go_) : go_()); }   // say the time when you arrive
         } else { creature().enter(); if (show) layout(show); reform(); }
       }
       T += dt;
