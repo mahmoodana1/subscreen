@@ -331,9 +331,12 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 #p-buddy .fit{position:relative;overflow:hidden;background:#000}
 #buddyGL{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 /* Amber's clock: the home clock's light digits, rolling in on either side of it */
-.bclock{position:absolute;left:0;top:0;pointer-events:none;will-change:transform}
+.bclock{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;transition:opacity .6s ease}
+.bclock .bgap::after{content:"";width:.075em;height:.075em;border-radius:50%;background:#ffb35e;box-shadow:0 0 .15em #ff8a2c;opacity:.85;transition:opacity .35s ease .25s}
+.bclock.big .bgap::after{opacity:0;transition:opacity .2s ease}
 .brow{display:flex;align-items:center;font:300 var(--fs,200px)/.84 var(--f-flip);font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .bgap{flex:none;width:var(--gap,60px);display:flex;justify-content:center}
+.bclock.dozy .brow{opacity:.6}
 .bclock.small .bgap::after{content:"";width:.07em;height:.07em;border-radius:50%;background:#ffb35e;box-shadow:0 0 .12em #ff9a3c;opacity:0;transition:opacity .4s ease}
 .bclock.small.in .bgap::after{opacity:.8;transition:opacity .6s ease .15s}
 .bd{position:relative;display:block;opacity:0;transform:translateY(.26em);filter:blur(.045em)}
@@ -348,9 +351,9 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 @keyframes bOut{50%{filter:blur(.012em)}to{transform:translateY(-130%)}}
 @keyframes bIn{from{transform:translateY(130%)}50%{filter:blur(.012em)}to{transform:none;filter:none}}
 .bclock.in .bd{opacity:1;transform:none;filter:none;transition:transform 1s cubic-bezier(.16,.8,.3,1) var(--di),opacity .7s ease var(--di),filter .7s ease var(--di)}
-.bclock.out .bd{opacity:0;transform:translateY(-.2em);filter:blur(.04em);transition:transform .55s cubic-bezier(.5,0,.8,.4) var(--do),opacity .45s ease var(--do),filter .45s ease var(--do)}
+.bclock.out .bd{opacity:0;transform:translateY(-.2em);filter:blur(.03em);transition:transform .45s cubic-bezier(.5,0,.8,.4) var(--do),opacity .45s ease var(--do),filter .45s ease var(--do)}
 .bdate{position:absolute;left:0;right:0;top:100%;margin-top:.7em;text-align:center;font:300 clamp(13px,1.8vw,20px)/1 var(--f-flip);letter-spacing:.24em;text-transform:uppercase;color:rgba(255,255,255,.5);white-space:nowrap;opacity:0;transform:translateY(8px)}
-.bclock.in .bdate{opacity:1;transform:none;transition:opacity .9s ease .45s,transform 1s cubic-bezier(.16,.8,.3,1) .45s}
+.bclock.big .bdate{opacity:1;transform:none;transition:opacity .9s ease .45s,transform 1s cubic-bezier(.16,.8,.3,1) .45s}
 .bclock.out .bdate{opacity:0;transition:opacity .3s ease}
 .bclock.small .bd.ch{-webkit-mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent);padding:.2em 0;margin:-.2em 0}
 .bclock.small .bd.ch i + i{top:.2em}
@@ -358,7 +361,7 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .bclock.small .bd.go i + i{animation-name:bInS}
 @keyframes bOutS{50%{filter:blur(.03em)}to{transform:translateY(-110%)}}
 @keyframes bInS{from{transform:translateY(110%)}50%{filter:blur(.03em)}to{transform:none;filter:none}}
-.bclock.in.rolling .bdate{opacity:.25;transform:translateY(4px);transition:opacity .2s ease,transform .3s ease}
+.bclock.big.rolling .bdate{opacity:.25;transform:translateY(4px);transition:opacity .2s ease,transform .3s ease}
 /* a task, written inside the capsule it stretches into */
 .bnote{position:absolute;left:0;top:0;pointer-events:none;display:flex;flex-direction:column;gap:.5em;will-change:transform}
 .bsub{display:flex;align-items:center;gap:8px;font:600 11px var(--f-ui);letter-spacing:.18em;text-transform:uppercase;color:#ffb35e;white-space:nowrap;opacity:0;transform:translateX(-10px)}
@@ -369,20 +372,24 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .bmotes{position:absolute;inset:0;pointer-events:none}
 /* the edge of the desk is the day: the five prayers marked along it, the part of the day gone by warmed by
    Amber's light, a small spark for now, and the next prayer named with its time and how long to go */
-.bday{position:absolute;left:9%;right:9%;top:0;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.1) 6%,rgba(255,255,255,.1) 94%,transparent);transition:opacity .8s ease;will-change:transform}
-.bday .past{position:absolute;left:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,176,104,.38));transition:width 1s linear}
+.bday{position:absolute;left:9%;right:9%;top:0;height:1.5px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.1) 6%,rgba(255,255,255,.1) 94%,transparent);transition:opacity .8s ease;will-change:transform}
+.bday .past{position:absolute;left:0;top:0;height:1.5px;background:linear-gradient(90deg,transparent,rgba(255,150,60,.35) 30%);transition:width 1s linear}
+.bday b em,.bday b u{transition:opacity .5s ease}
+.bday.quiet b em,.bday.quiet b u{opacity:0}
 .bday .now{position:absolute;top:0;width:5px;height:5px;margin:-2px 0 0 -2.5px;border-radius:50%;background:#ffd6a3;box-shadow:0 0 6px 1px rgba(255,160,70,.8),0 0 18px 4px rgba(255,120,40,.2);transition:left 1s linear}
 .bday b{position:absolute;top:0;display:flex;flex-direction:column;align-items:center;transform:translateX(-50%);font-weight:300}
 .bday b s{display:block;width:1px;height:6px;margin-top:-3px;background:rgba(255,255,255,.28)}
-.bday b em{margin-top:9px;font:300 11px/1 var(--f-flip);font-style:normal;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.3);white-space:nowrap}
-.bday b u{margin-top:4px;font:300 11px/1 var(--f-flip);text-decoration:none;letter-spacing:.08em;color:rgba(255,255,255,.2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bday b em{margin-top:9px;font:400 10px/1 var(--f-flip);font-style:normal;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.28);white-space:nowrap}
+.bday b u{margin-top:5px;font:400 12px/1 var(--f-flip);text-decoration:none;letter-spacing:.06em;color:rgba(255,255,255,.3);white-space:nowrap;font-variant-numeric:tabular-nums}
 .bday b.sun em,.bday b.sun u{display:none}
 .bday b.sun s{height:3px;margin-top:-1.5px;opacity:.6}
 .bday b.next s{background:#ffb35e;box-shadow:0 0 6px rgba(255,150,60,.7)}
-.bday b.next em{color:rgba(255,214,170,.88)}
-.bday b.next u{color:rgba(255,255,255,.5)}
-.bday b.done em,.bday b.done u{color:rgba(255,255,255,.16)}
-.bmotes i{position:absolute;left:0;top:0;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffd6a3;box-shadow:0 0 5px 1px rgba(255,160,70,.7),0 0 16px 5px rgba(255,120,40,.16);opacity:0;will-change:transform,opacity}
+.bday b.next em{font-size:13px;color:rgba(255,214,170,.88)}
+.bday b.next u{font-size:13px;color:rgba(255,255,255,.62)}
+.bday b.done u{display:none}
+.bmotes i{position:absolute;left:0;top:0;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:radial-gradient(circle,#fff1dc 0,#ffd09a 45%,#ffab55 100%);box-shadow:0 0 7px 2px rgba(255,160,70,.75),0 0 22px 8px rgba(255,120,40,.2);opacity:0;will-change:transform,opacity}
+.bmotes i::after{content:"";position:absolute;right:50%;top:50%;width:var(--tr,0px);height:2px;margin-top:-1px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(255,190,120,.45));transform-origin:right center}
+.bmotes i:nth-child(n+4){display:none}
 .bword{position:absolute;left:0;right:0;top:8px;text-align:center;font:300 clamp(18px,3.6vh,30px)/1 var(--f-flip);letter-spacing:.32em;text-transform:uppercase;color:#fff;opacity:0;pointer-events:none}
 
 /* ---------- dock ---------- */
@@ -4015,7 +4022,7 @@ void main(){
     float f2=fbm(w+1.8*vec2(f1,f3)+vec2(-u_t*.03,u_t*.02));
     f2=smoothstep(.2,.8,f2);
     vec2 cp=(s-u_core)/r;
-    float heat=E*(exp(-dot(cp,cp)*mix(1.35,.9,u_cf))*(.5+.75*f2)*mix(1.,smoothstep(r*1.05,r*.75,length(s-vec2(-u_L,0.))),u_cf)+.1*f2);   // settled in the capsule, the light keeps to the cap
+    float heat=.1*E*(.5+.5*f2)+E*(exp(-dot(cp,cp)*mix(1.35,.9,u_cf))*(.5+.75*f2)*mix(1.,smoothstep(r*1.05,r*.75,length(s-vec2(-u_L,0.))),u_cf)+.1*f2);   // settled in the capsule, the light keeps to the cap
     vec2 ue=(s-vec2(-u_L,r*.12))/r; heat*=1.-.25*exp(-dot(ue,ue)/.04);   // a quiet patch under the eyes: no light parks there as a "nose"
     heat*=1.-u_dark*smoothstep(r*.85,r*1.5,length(s-vec2(-u_L,0.)))*.85;   // dark glass behind the words
     float pk=smoothstep(0.,r,u_L);   // as a capsule: the face keeps its own light, and warms the glass near it
@@ -4060,13 +4067,14 @@ void main(){
   /* ---------- the body ---------- */
   // x, y: centre; rad: radius; L: half the length of the capsule's spine; imp: a squash that jiggles out; c*: where the
   // light sits inside it (it lags behind when it moves, so the light sloshes); g*: where it looks; open/arc/round: its eyes
+  const clk = { x: 0, vx: 0, y: 0, vy: 0, s: .4, vs: 0 };
   const b = { x: 0, y: 0, vx: 0, vy: 0, rad: 0, vrad: 0, L: 0, vL: 0, imp: 0, vimp: 0, cx: 0, vcx: 0, cy: 0, vcy: 0, gx: 0, vgx: 0, gy: 0, vgy: 0,
     open: 1, vopen: 0, arc: 0, varc: 0, round: 0, vround: 0, E: .9, vE: 0, G: 1, vG: 0, ring: 0, ringA: 0 };
   let mode = 'home', homeX = null, homeAt = 0, held = false, happyT = 0, squeezeT = 0, flare = 0, blinkT = -9, blinkAt = 2, gazeAt = 0, tgx = 0, tgy = 0, nextIdle = 12, windup = 0, hopT = -9;
   let R0 = 40, F = [1, 0, 0, 1], M = [1, 0, 0, 1];
-  const floorY = () => H * .5 + R0 * 1.45 + shY();
+  const floorY = () => H * .56 + R0 * 1.45 + shY();
   const shX = () => Math.sin(T / 89) * 6 * D, shY = () => Math.sin(T / 127 + 1) * 4 * D;   // a slow drift of a few pixels, against burn-in
-  const homeY = () => H * .5 + Math.sin(T * TAU / 5.2) * R0 * .035;   // a slow float
+  const homeY = () => H * .56 + Math.sin(T * TAU / 5.2) * R0 * .035;   // a slow float
   function place() { b.x = W / 2; b.y = homeY(); b.rad = R0; b.L = 0; b.vx = b.vy = b.vrad = b.vL = 0; }
   function toShape(px, py) { const u = px - b.x, v = py - b.y; return [M[0] * u + M[2] * v, M[1] * u + M[3] * v]; }
   function hit(p, m = 1) { const [u, v] = toShape(p.x, p.y), qx = u - clamp(u, -b.L, b.L); return Math.hypot(qx, v) < b.rad * m; }
@@ -4076,9 +4084,11 @@ void main(){
   let show = null, gapUntil = 0, lastMin = -1, taskAt = -1e9;
   const queue = [];
   /* ---------- motes: a few specks of warm light drifting in the room, for it to watch, chase and catch ---------- */
-  const moteEls = $$('i', $('#bmotes')), motes = moteEls.map((el, i) => ({ el, x: 0, y: 0, vx: 0, vy: 0, ph: i * 1.7 + Math.random(), a: 0, s: rand(.7, 1.15), gone: 0, born: 0 }));
-  let chase = null, watch = null;
+  const moteEls = $$('i', $('#bmotes')).slice(0, 3), motes = moteEls.map((el, i) => ({ el, x: 0, y: 0, vx: 0, vy: 0, ph: i * 1.7 + Math.random(), a: 0, s: rand(.7, 1.15), gone: 0, born: 0 }));
+  let chase = null, watch = null, bigAt = 8;
   function spawn(m, x, y) {
+    const near = x == null && !motes.some(o => o !== m && !o.gone && o.born && Math.hypot(o.x - b.x, o.y - b.y) < R0 * 2.2);   // one keeps it company
+    if (near) { const a = rand(-2.6, -.5); x = b.x + Math.cos(a) * R0 * rand(1.5, 2); y = b.y + Math.sin(a) * R0 * rand(1.4, 1.9); }
     m.x = x ?? rand(.08, .92) * W; m.y = y ?? rand(.12, .62) * H; m.vx = rand(-1, 1) * R0 * .2; m.vy = rand(-1, 1) * R0 * .15;
     m.gone = 0; m.born = T; m.s = rand(.7, 1.15);
   }
@@ -4088,7 +4098,8 @@ void main(){
       if (!m.born || m.gone && T - m.gone > 4) { spawn(m); }
       if (m.gone) { m.a += (0 - m.a) * Math.min(1, dt * 8); m.x += (b.x - m.x) * Math.min(1, dt * 10); m.y += (b.y - m.y) * Math.min(1, dt * 10); continue; }   // drawn into it
       // a lazy drift, kept off the edges and out of its body
-      m.vx += (Math.sin(T * .31 + m.ph) * R0 * .5 - m.vx * .6) * dt; m.vy += (Math.cos(T * .23 + m.ph * 1.3) * R0 * .35 - m.vy * .6) * dt;
+      const lazy = calm ? .25 : 1;   // at prayer time they all but stop
+      m.vx += (Math.sin(T * .31 + m.ph) * R0 * .5 * lazy - m.vx * .6) * dt; m.vy += (Math.cos(T * .23 + m.ph * 1.3) * R0 * .35 * lazy - m.vy * .6) * dt;
       if (m.x < W * .05) m.vx += R0 * dt; if (m.x > W * .95) m.vx -= R0 * dt; if (m.y < H * .08) m.vy += R0 * dt; if (m.y > H * .7) m.vy -= R0 * dt;
       const dx = m.x - b.x, dy = m.y - b.y, d = Math.hypot(dx, dy) || 1;
       if (chase && chase.m === m) {   // it plays hard to get, then tires
@@ -4097,13 +4108,17 @@ void main(){
         if (d < b.rad * .95) catchMote(m);
       } else if (d < b.rad * 1.6) { m.vx += dx / d * R0 * 3 * dt; m.vy += dy / d * R0 * 3 * dt; }
       m.x += m.vx * dt; m.y += m.vy * dt;
-      const ta = quiet * Math.min(1, (T - m.born) / 1.5) * (.55 + .45 * Math.sin(T * 1.9 + m.ph * 3));
+      const ta = quiet * Math.min(1, (T - m.born) / 1.5) * (.72 + .28 * Math.sin(T * TAU * .8 + m.ph * 3));
       m.a += (ta - m.a) * Math.min(1, dt * 4);
     }
-    for (const m of motes) m.el.style.transform = `translate(${(m.x / D).toFixed(1)}px,${(m.y / D).toFixed(1)}px) scale(${(m.s * (m.gone ? .4 : 1)).toFixed(2)})`, m.el.style.opacity = m.a.toFixed(3);
+    for (const m of motes) {   // it points along its way, a short tail behind it
+      const sp = Math.hypot(m.vx, m.vy) / D, ang = Math.atan2(m.vy, m.vx);
+      m.el.style.transform = `translate(${(m.x / D).toFixed(1)}px,${(m.y / D).toFixed(1)}px) rotate(${ang.toFixed(3)}rad) scale(${(m.s * (m.gone ? .4 : 1)).toFixed(2)})`;
+      m.el.style.opacity = m.a.toFixed(3); m.el.style.setProperty('--tr', Math.min(14, sp * .25).toFixed(1) + 'px');
+    }
   }
   function catchMote(m) {
-    m.gone = T; chase = null; flare = Math.max(flare, .8); happyT = T + 1.4; b.vimp += 1.2; homeAt = T + rand(3, 6);
+    m.gone = T; chase = null; flare = Math.max(flare, 1); b.ring = 0; b.ringA = .12; happyT = T + 1.4; b.vimp += 1.2; homeAt = T + rand(3, 6);
     blip(1180, 1560, .09, .012);
   }
   const live = () => motes.filter(m => !m.gone && T - m.born > 1);
@@ -4112,6 +4127,7 @@ void main(){
   const dayEl = $('#bday');
   let dayKey = '', dayAt = -9, dayRange = null, nextX = null, calm = false;
   const said = {};
+  const inMins = ms => { const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60); return 'in ' + (h ? `${h} h ${m % 60} min` : `${m} min`); };   // one way to say how long, everywhere
   function dayFrac(d) { return dayRange ? clamp((d - dayRange[0]) / (dayRange[1] - dayRange[0]), 0, 1) : 0; }
   function dayStep() {
     if (T - dayAt < 1) return; dayAt = T;
@@ -4120,12 +4136,12 @@ void main(){
     const first = list[0].time, last = list[list.length - 1].time;
     dayRange = [first.getTime() - 75 * 60000, last.getTime() + 90 * 60000];   // from before fajr to after isha
     const nk = st && st.mode === 'next' && !st.p.tomorrow ? st.p.k : st && st.mode === 'iqama' ? st.p.k : null;
-    const key = iso(now) + nk + (st ? Math.floor((st.end - now) / 60000) : '');
+    const key = iso(now) + nk + (st ? Math.ceil((st.end - now) / 60000) : '');
     if (key !== dayKey) {
       dayKey = key;
       dayEl.innerHTML = `<i class="past"></i>` + list.map(p => {
         const next = p.k === nk, done = p.time <= now && !next;
-        const cd = next && st && st.mode === 'next' ? ' · in ' + countdown(st.end - now).replace(/:\d\d$/, 'm') : next ? ' · now' : '';
+        const cd = next && st && st.mode === 'next' ? ' · ' + inMins(st.end - now) : next ? ' · now' : '';
         return `<b class="${p.k === 'sunrise' ? 'sun' : ''}${next ? ' next' : ''}${done ? ' done' : ''}" style="left:${(dayFrac(p.time) * 100).toFixed(2)}%"><s></s><em>${esc(p.en)}</em><u>${p.t}${cd}</u></b>`;
       }).join('') + `<i class="now"></i>`;
     }
@@ -4139,7 +4155,7 @@ void main(){
       const mins = Math.ceil((st.end - now) / 60000);
       for (const w of [15, 5]) {
         const k = iso(now) + st.p.k + w;
-        if (mins <= w && mins > w - 2 && !said[k]) { said[k] = 1; present({ kind: 'task', text: `${st.p.en} at ${st.p.t}`, sub: `Prayer · in ${mins} min`, hold: 6, prayer: true }, true); }
+        if (mins <= w && mins > w - 2 && !said[k]) { said[k] = 1; present({ kind: 'task', text: `${st.p.en} at ${st.p.t}`, sub: `Prayer · ${inMins(st.end - now)}`, hold: 6, prayer: true }, true); }
       }
     }
   }
@@ -4157,35 +4173,43 @@ void main(){
     // the other minutes it shows a small clock over its head and watches the minute tick over
     // dozing, it lets the small clock tell the minute without waking
     const now = new Date(), full = true;
-    const st = lastPrayer, pr = st ? (st.mode === 'iqama' ? ` · ${st.p.en} iqama ${hm(st.end)}` : ` · ${st.p.en} ${st.p.t}`) : '';
-    present({ kind: 'time', text: hm(now), prev, small: !full, date: now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + pr, hold: full ? 4.2 : 2.6 });
+    present({ kind: 'time', text: hm(now), prev, small: !full, date: now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), hold: full ? 4.2 : 2.6 });
     const it = topTask(now);
     if (it && (withTask || T - taskAt > 290)) { taskAt = T; present({ kind: 'task', text: shortText(it.text), sub: dueLabel(it, now), hold: 5.5 }); }
   }
   // where things go for a show, worked out once it starts (the fonts are in by then)
   let lastLp = 0;
+  // The clock is always on screen, small, above Amber. Each minute it grows to full size and Amber becomes its dot.
+  let clockText = '', CFS = 200;
+  function buildClock(text, prev) {
+    clockText = text;
+    const rs = CFS * .11 * D, [hh, mm = ''] = text.split(':'), [ph, pm = ''] = (prev || '').split(':');
+    clockEl.style.setProperty('--fs', CFS.toFixed(1) + 'px');
+    clockEl.style.setProperty('--gap', (rs * 2 / D + CFS * .16).toFixed(1) + 'px');
+    // a digit that changed since the last minute shows the old one first, then rolls over, right-hand digit first
+    const dig = (c, o, i, n, side) => {
+      const ch = prev && o && o !== c, order = side < 0 ? n - 1 - i : i, fromRight = side < 0 ? n - 1 - i + mm.length : mm.length - 1 - i;
+      return `<span class="bd${ch ? ' ch' : ''}" style="--di:${(order * .09).toFixed(2)}s;--do:${((n - 1 - order) * .07).toFixed(2)}s;--dg:${(fromRight * .07).toFixed(2)}s"><i>${ch ? o : c}</i>${ch ? `<i>${c}</i>` : ''}</span>`;
+    };
+    const date = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    clockEl.innerHTML = `<div class="brow">${[...hh].map((c, i) => dig(c, ph[i], i, hh.length, -1)).join('')}<span class="bgap"></span>${[...mm].map((c, i) => dig(c, pm[i], i, mm.length, 1)).join('')}</div><div class="bdate">${esc(date)}</div>`;
+    clockEl.classList.add('in');
+    // the light it gives off warms the near side of each digit
+    const gap = $('.bgap', clockEl), gc = gap.offsetLeft + gap.offsetWidth / 2;
+    $$('.bd', clockEl).forEach(d => d.style.setProperty('--ox', (gc - d.offsetLeft).toFixed(1) + 'px'));
+  }
+  function rollClock() {
+    const ch = $$('.bd.ch', clockEl); ch.forEach(d => d.classList.add('go'));
+    if (ch.length) { clockEl.classList.add('rolling'); setTimeout(() => clockEl.classList.remove('rolling'), 750); }
+  }
   function layout(s) {
     if (s.kind === 'time') {
-      s.fs = (s.small ? Math.min(H * .17, W * .1) : Math.min(H * .56, W * .29)) / D;   // css px
-      s.rs = s.fs * .11 * D;                                    // the sphere, small, between the hours and the minutes
-      s.cy = s.small ? H * .5 - R0 - H * .135 : H * .43;
-      const [hh, mm = ''] = s.text.split(':'), [ph, pm = ''] = (s.prev || '').split(':');
-      clockEl.style.setProperty('--fs', s.fs.toFixed(1) + 'px');
-      clockEl.style.setProperty('--gap', (s.small ? s.fs * .32 : s.rs * 2 / D + s.fs * .16).toFixed(1) + 'px');
-      // a digit that changed since the last minute shows the old one first, then rolls over, right-hand digit first
-      const dig = (c, o, i, n, side) => {
-        const ch = s.prev && o && o !== c, order = side < 0 ? n - 1 - i : i, fromRight = side < 0 ? n - 1 - i + mm.length : mm.length - 1 - i;
-        return `<span class="bd${ch ? ' ch' : ''}" style="--di:${(order * .09).toFixed(2)}s;--do:${((n - 1 - order) * .07).toFixed(2)}s;--dg:${(fromRight * .07).toFixed(2)}s"><i>${ch ? o : c}</i>${ch ? `<i>${c}</i>` : ''}</span>`;
-      };
-      clockEl.innerHTML = `<div class="brow">${[...hh].map((c, i) => dig(c, ph[i], i, hh.length, -1)).join('')}<span class="bgap"></span>${[...mm].map((c, i) => dig(c, pm[i], i, mm.length, 1)).join('')}</div>${s.small ? '' : `<div class="bdate">${esc(s.date || '')}</div>`}`;
-      clockEl.className = 'bclock' + (s.small ? ' small' : '') + (s.prev ? ' soft' : '');
-      // the light it gives off warms the near side of each digit
-      const gap = $('.bgap', clockEl), gc = gap.offsetLeft + gap.offsetWidth / 2;
-      $$('.bd', clockEl).forEach(d => d.style.setProperty('--ox', (gc - d.offsetLeft).toFixed(1) + 'px'));
+      s.fs = CFS; s.rs = CFS * .11 * D; s.cy = H * .43;
+      buildClock(s.text, s.prev || (s.text !== clockText ? clockText : ''));
     } else {
       s.rp = Math.min(H * .155, W * .085);
       s.ts = s.rp * .5 / D;                                     // title size, css px
-      s.cy = H * .43;
+      s.cy = H * .47;
       noteEl.style.setProperty('--ts', s.ts.toFixed(1) + 'px'); noteEl.style.width = ''; noteEl.style.maxWidth = ((W * .9 - s.rp * 2.6) / D).toFixed(0) + 'px';
       noteEl.innerHTML = `<div class="bsub">${esc(s.sub || '')}</div><div class="btitle" dir="${dirOf(s.text)}">${esc(s.text)}</div>`;
       const tl = $('.btitle', noteEl), sr = document.createRange(); sr.selectNodeContents($('.bsub', noteEl)); const sw = Math.ceil(sr.getBoundingClientRect().width), maxW = Math.floor(parseFloat(noteEl.style.maxWidth));   // (a clamped title's own width is no guide)
@@ -4205,14 +4229,18 @@ void main(){
   const back = () => show ? IN + show.hold : 0;
   function runShows() {
     const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
-    if (m !== lastMin) {   // a minute tick never cuts into a task: the small clock skips it, a full one waits its turn
+    if (m !== lastMin) {   // a new minute: the clock grows and rolls over; if Amber is busy it rolls over where it is
       const first = lastMin < 0; lastMin = m;
-      if (!first) presentTime(false, hm(new Date(now - 60000)));
+      if (!first) {
+        if (show || breath || held) { buildClock(hm(now), clockText); requestAnimationFrame(() => requestAnimationFrame(rollClock)); presentTime(false, null); }
+        else presentTime(false, clockText);
+      }
       if (show && show.kind === 'task' || held || breath || mode !== 'home') for (let i = queue.length - 1; i >= 0; i--) if (queue[i].small) queue.splice(i, 1);
     }
     if (!show && queue.length && T > gapUntil && W && !breath && !held) {
       show = queue.shift(); layout(show); show.t0 = T + (show.small ? .15 : WIND); show.inAt = show.outAt = show.goAt = 0; show.pings = 0;
-      if (!show.small) windup = 1;
+      show.dozy = rest > .5;
+      if (!show.small && !show.dozy) windup = 1;
       tgx = 0; tgy = -.5; gazeAt = T + .8;   // a beat to gather itself: it settles a little and looks up
       if (show.alert) blip(660, 660, .1, .02), setTimeout(() => blip(880, 880, .14, .018), 140);
     }
@@ -4221,9 +4249,9 @@ void main(){
     if (t >= 0) windup = 0;
     if (show.kind === 'time') {
       mode = !show.small && t >= 0 && t < bk_ + .3 ? 'clock' : 'home';
-      if (t > (show.small ? 0 : .2) && !show.inAt) { show.inAt = T; clockEl.classList.add('in'); }
-      if (t > (show.small ? .55 : .75) && !show.goAt) { show.goAt = T; const ch = $$('.bd.ch', clockEl); ch.forEach(d => d.classList.add('go')); if (ch.length) { clockEl.classList.add('rolling'); setTimeout(() => clockEl.classList.remove('rolling'), 750); } }
-      if (t > bk_ && !show.outAt) { show.outAt = T; clockEl.classList.remove('in'); clockEl.classList.add('out'); }
+      if (t >= 0 && !show.inAt) { show.inAt = T; clockEl.classList.add('big'); clockEl.classList.toggle('dozy', !!show.dozy); }
+      if (t > .75 && !show.goAt) { show.goAt = T; rollClock(); }
+      if (t > bk_ && !show.outAt) { show.outAt = T; clockEl.classList.remove('big', 'dozy'); }
       if (show.small) {   // it looks up at the clock over its head, and is pleased when the minute turns
         if (t < bk_) { tgx = 0; tgy = -1; gazeAt = T + .6; }
         if (t > 1.1 && t < 1.15 && T > happyT) happyT = T + .9;
@@ -4239,7 +4267,7 @@ void main(){
     }
     if (t > bk_ + OUT + .2) {   // home again, and pleased with itself
       show = null; gapUntil = T + 1.2; mode = 'home'; happyT = T + 1.3;
-      clockEl.className = 'bclock'; noteEl.className = 'bnote';
+      clockEl.classList.remove('big', 'dozy'); noteEl.className = 'bnote';
     }
   }
   function endShow() { if (show && ts() < back()) show.hold = Math.max(0, ts() - IN); queue.length = 0; }
@@ -4247,21 +4275,21 @@ void main(){
   /* ---------- a frame of life ---------- */
   function update(dt) {
     const t = ts();
-    rest += ((T - touched > 300 && !(show && !show.small) ? 1 : 0) - rest) * (1 - Math.exp(-.6 * dt));
+    rest += ((T - touched > 300 && !(show && !show.small && !show.dozy) ? 1 : 0) - rest) * (1 - Math.exp(-.6 * dt));
     flare = Math.max(0, flare - dt * 1.2);
     if (homeX !== null && T > homeAt) homeX = null;
     // idle moments: a glance, a little hop, a slow drift and back
     if (!show && !held && !breath && T > nextIdle) {
-      nextIdle = T + rand(2.5, 6) * (1 + rest * 4);
-      const r = Math.random(), ms = live();
+      nextIdle = T + rand(3, 8) * (1 + rest * 4);
+      const r = Math.random(), ms = live(), big = T > bigAt;   // small things often; a chase, a wander or a hop only now and then
       if (rest > .5 || calm) {}
-      else if (r < .22 && ms.length && !chase) { chase = { m: ms[Math.floor(Math.random() * ms.length)], t0: T }; nextIdle = T + 6; }   // after one
-      else if (r < .45 && ms.length) { watch = { m: ms[Math.floor(Math.random() * ms.length)], until: T + rand(2, 4) }; }           // following one with its eyes
-      else if (r < .6) { homeX = rand(.22, .78) * W; homeAt = T + rand(5, 9); tgx = Math.sign(homeX - b.x) * .9; gazeAt = T + 1.2; }   // a wander
-      else if (r < .7) { const side = Math.random() < .5 ? -1 : 1; homeX = W / 2 + side * W * .34; homeAt = T + 4; tgx = side * 1.1; tgy = .1; gazeAt = T + 3.5; }   // a peek over the edge
-      else if (r < .82 && T - hopT > 4) { hopT = T; b.vy = -R0 * 4.2; b.vimp = -1.2; happyT = T + .9; if (Math.random() < .4) setTimeout(() => { if (!held && !show) { b.vy = -R0 * 3.4; b.vimp = -1; } }, 420); }   // a hop, sometimes two
-      else if (r < .88 && nextX !== null) { tgx = clamp((nextX - b.x) / (b.rad * 3), -1.1, 1.1); tgy = .95; gazeAt = T + rand(1.6, 2.6); }   // a look at the next prayer on the desk
-      else if (r < .94) { tgx = -1; tgy = -.2; gazeAt = T + 2.4; setTimeout(() => { tgx = 1; }, 900); }   // a look round the room
+      else if (big && r < .4 && ms.length && !chase) { bigAt = T + rand(25, 60); const near = ms.reduce((a, c) => Math.hypot(c.x - b.x, c.y - b.y) < Math.hypot(a.x - b.x, a.y - b.y) ? c : a); chase = { m: near, t0: T }; nextIdle = T + 6; }
+      else if (big && r < .6) { bigAt = T + rand(25, 60); homeX = rand(.22, .78) * W; homeAt = T + rand(6, 10); tgx = Math.sign(homeX - b.x) * .9; gazeAt = T + 1.2; }   // a wander
+      else if (big && r < .72) { bigAt = T + rand(25, 60); const side = Math.random() < .5 ? -1 : 1; homeX = W / 2 + side * W * .34; homeAt = T + 4; tgx = side * 1.1; tgy = .1; gazeAt = T + 3.5; }   // a peek over the edge
+      else if (big && r < .85 && T - hopT > 4) { bigAt = T + rand(25, 60); hopT = T; b.vy = -R0 * 4.2; b.vimp = -1.2; happyT = T + .9; if (Math.random() < .4) setTimeout(() => { if (!held && !show) { b.vy = -R0 * 3.4; b.vimp = -1; } }, 420); }   // a hop, sometimes two
+      else if (r < .45 && ms.length) { watch = { m: ms[Math.floor(Math.random() * ms.length)], until: T + rand(2, 4) }; }   // following one with its eyes
+      else if (r < .62 && nextX !== null) { tgx = clamp((nextX - b.x) / (b.rad * 3), -1.1, 1.1); tgy = .95; gazeAt = T + rand(1.6, 2.6); }   // a look at the next prayer on the desk
+      else if (r < .82) { tgx = -1; tgy = -.2; gazeAt = T + 2.4; setTimeout(() => { tgx = 1; }, 900); }   // a look round the room
       else { blinkT = T; blinkAt = T + .28; }   // a double blink
     }
     if (chase && (show || held || breath || rest > .5 || T - chase.t0 > 7 || chase.m.gone)) chase = null;
@@ -4283,6 +4311,8 @@ void main(){
       else { spring(b, 'x', tx, f, z, h); spring(b, 'y', ty, f * (mode === 'home' ? 1.15 : 1), z, h); }
       spring(b, 'rad', trad, mode === 'home' ? 2.1 : 2.4, mode === 'clock' ? .62 : .55, h);
       spring(b, 'L', tL, 1.7, .7, h);
+      { const big = show && show.kind === 'time' && mode === 'clock' && !show.outAt;
+        spring(clk, 'x', W / 2 + shX(), 1.6, .9, h); spring(clk, 'y', (big ? show.cy : H * .19) + shY(), 1.5, .82, h); spring(clk, 's', big ? 1 : .4, 1.5, .8, h); }
       spring(b, 'imp', windup ? .1 : 0, 3.1, breath ? 1 : .4, h);
     }
     // the walls and the desk: it bounces off them and squashes
@@ -4305,17 +4335,17 @@ void main(){
     // the light inside lags behind when it moves, and sits with the face in the capsule
     // in the capsule the light runs ahead of the words as they're written, then comes back to the face
     const sweep = mode === 'pill' ? sstep(.2, .85, t) * (1 - sstep(.95, 1.6, t)) : 0;
-    const ctx_ = mode === 'pill' ? lerp(-b.L, b.L * .9, sweep) : clamp(-b.vx * .03, -.3, .3) * b.rad, cty = mode === 'pill' ? -b.rad * .05 : b.rad * .35 + clamp(-b.vy * .03, -.3, .3) * b.rad, cf = mode === 'pill' ? 2.4 : 1;
+    const ctx_ = mode === 'pill' ? lerp(-b.L, b.L * .9, sweep) : clamp(-b.vx * .03, -.22, .22) * b.rad, cty = mode === 'pill' ? -b.rad * .05 : b.rad * .35 + clamp(-b.vy * .03, -.22, .22) * b.rad, cf = mode === 'pill' ? 2.4 : 1;
     for (let i = 0; i < n; i++) { spring(b, 'cx', ctx_, cf, .5, h); spring(b, 'cy', cty, cf, .5, h); }
 
     // eyes
     if (held) { tgx = clamp((ptr ? ptr.x - ptr.x0 : 0) / (R0 * 3), -1, 1) * .5; tgy = -.3; }
     for (let i = 0; i < n; i++) { spring(b, 'gx', tgx, 4.2, .82, h); spring(b, 'gy', tgy, 4.2, .82, h); }
-    const asleep = rest > .55 && !(show && !show.small), peace = breath && bk > 0 || calm && !show, sq = T < squeezeT;
-    let tOpen = asleep || peace ? .12 : sq ? .12 : 1, tArc = held ? 0 : asleep || peace ? -1 : T < happyT ? 1 : 0, tRound = held ? 1 : 0;
+    const asleep = rest > .55 && !(show && !show.small && !show.dozy), peace = breath && bk > 0 || calm && !show, sq = T < squeezeT;
+    let tOpen = asleep || peace ? .12 : sq ? .12 : show && show.dozy ? .45 : 1, tArc = held ? 0 : asleep && !(show && show.dozy) || peace ? -1 : T < happyT ? 1 : 0, tRound = held ? 1 : 0;
     if (tArc) tOpen = 1;
     for (let i = 0; i < n; i++) { spring(b, 'open', tOpen, 3.2, .75, h); spring(b, 'arc', tArc, 3.4, .8, h); spring(b, 'round', tRound, 3, .85, h); }
-    const tE = Math.min(1.1, .95 + flare * .45 + bk * .18) * (1 - .5 * rest) * (show ? 1.05 : 1), tG = (1 + flare * .3 + bk * .4) * (1 - .45 * rest);
+    const tE = Math.min(1.1, .95 + flare * .45 + bk * .18) * (1 - .5 * rest) * (show ? (show.dozy ? .9 : 1.05) : 1), tG = (1 + flare * .3 + bk * .4) * (1 - .45 * rest);
     for (let i = 0; i < n; i++) { spring(b, 'E', tE, 1.1, .9, h); spring(b, 'G', tG, 1.1, .9, h); }
   }
   function kick(dir, v) {   // dir 1: squashed flat by the desk or the ceiling; -1: by a wall
@@ -4370,7 +4400,8 @@ void main(){
       for (const e of ey.out) { x.beginPath(); x.roundRect(e[0] - e[2], e[1] - e[3], e[2] * 2, e[3] * 2, Math.min(e[2], e[3])); x.fill(); }
     }
     // the words follow the body
-    if (show && show.kind === 'time') clockEl.style.transform = `translate(${((show.small ? (homeX ?? W / 2) + shX() : W / 2 + shX()) / D).toFixed(1)}px,${((show.small ? Math.max(show.cy + shY(), show.fs * D * .5 + 24 * D) : show.cy + shY()) / D).toFixed(1)}px) translate(-50%,-50%)`;
+    clockEl.style.transform = `translate(${(clk.x / D).toFixed(1)}px,${(clk.y / D).toFixed(1)}px) translate(-50%,-50%) scale(${clk.s.toFixed(4)})`;
+    { const o = show && show.kind === 'task' || breath ? '.28' : '1'; if (clockEl.style.opacity !== o) clockEl.style.opacity = o; }
     if (show && show.kind === 'task') {
       const left = b.x - b.L + b.rad * 1.15;
       noteEl.style.transform = `translate(${(left / D).toFixed(1)}px,${(b.y / D).toFixed(1)}px) translateY(-50%)`;
@@ -4445,10 +4476,11 @@ void main(){
       D = Math.min(devicePixelRatio || 1, low ? 1 : 1.5);
       { const w = Math.max(1, Math.round(r.width * D)), h = Math.max(1, Math.round(r.height * D)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
       W = cv.width; H = cv.height; R0 = Math.min(H * .2, W * .115);
+      CFS = Math.min(H * .56, W * .29) / D;
       if (!shown) {
-        shown = true; touched = T; place();
+        shown = true; touched = T; place(); buildClock(hm(new Date())); clk.x = W / 2; clk.y = H * .19; clk.s = .4;
         if (show === null && !queue.length) { const go_ = () => setTimeout(() => presentTime(true), 900); (document.fonts ? Promise.all([document.fonts.load(`300 40px "Barlow Condensed"`), document.fonts.load(`400 40px "Barlow Condensed"`)]).then(go_, go_) : go_()); }   // say the time when you arrive
-      } else if (W !== Wp || H !== Hp) { place(); if (show) layout(show); }
+      } else if (W !== Wp || H !== Hp) { place(); buildClock(clockText || hm(new Date())); if (show) layout(show); }
       T += dt;
       if (ptr && ptr.on && ptr.mode === 'tap' && T - ptr.t0 > .6 && !show) { ptr.mode = 'hold'; breath = { t0: T }; }
       bk = breathK();
@@ -4457,11 +4489,12 @@ void main(){
       moteStep(Math.min(dt, 1 / 20));
       dayStep();
       dayEl.style.transform = `translate(${(shX() / D).toFixed(1)}px,${((floorY() + R0 * .12) / D).toFixed(1)}px)`;
-      dayEl.style.opacity = !dayRange ? '0' : show && show.kind === 'time' ? '.35' : '1';
+      dayEl.style.opacity = !dayRange ? '0' : show && show.kind === 'time' ? '.45' : '1';
+      dayEl.classList.toggle('quiet', !!(show || breath || held));   // its words step aside while Amber is saying something
       if (rest > .8 && !show && !ptr && (half = !half)) return;   // dozing: half the frames are plenty
       draw();
     },
-    away() { if (shown) { shown = false; chase = watch = null; show = null; queue.length = 0; held = false; breath = null; clockEl.className = 'bclock'; noteEl.className = 'bnote'; wordEl.style.opacity = '0'; } },
+    away() { if (shown) { shown = false; chase = watch = null; show = null; queue.length = 0; held = false; breath = null; clockEl.classList.remove('big', 'dozy'); noteEl.className = 'bnote'; wordEl.style.opacity = '0'; } },
     remind(it, now) {   // a reminder that fires while you're here: it shows the task itself, and calls you with a ring
       present({ kind: 'task', text: shortText(it.text), sub: dueLabel(it, now), hold: 9, alert: true }, true);
       taskAt = T; touched = T; return true;
