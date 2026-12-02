@@ -334,14 +334,18 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .bclock{position:absolute;left:0;top:0;pointer-events:none;will-change:transform}
 .brow{display:flex;align-items:center;font:300 var(--fs,200px)/.84 var(--f-flip);font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .bgap{flex:none;width:var(--gap,60px);display:flex;justify-content:center}
-.bclock.small .bgap::after{content:"";width:.07em;height:.07em;border-radius:50%;background:#ffb35e;box-shadow:0 0 .12em #ff9a3c;opacity:.8}
+.bclock.small .bgap::after{content:"";width:.07em;height:.07em;border-radius:50%;background:#ffb35e;box-shadow:0 0 .12em #ff9a3c;opacity:0;transition:opacity .4s ease}
+.bclock.small.in .bgap::after{opacity:.8;transition:opacity .6s ease .15s}
 .bd{position:relative;display:block;opacity:0;transform:translateY(.26em);filter:blur(.045em)}
 .bclock.soft .bd{transform:none}
 /* every digit the same light white, warmed on the side that faces Amber */
-.bd i{display:block;font-style:normal;background:radial-gradient(circle calc(var(--fs)*1.15) at var(--ox,50%) 50%,rgba(255,206,160,.96),rgba(255,255,255,.9));-webkit-background-clip:text;background-clip:text;color:transparent;will-change:transform,opacity}
+.bd i{display:block;font-style:normal;background:radial-gradient(circle calc(var(--fs)*.7) at var(--ox,50%) 50%,rgba(255,220,185,.95),rgba(255,255,255,.92));-webkit-background-clip:text;background-clip:text;color:transparent;will-change:transform,opacity}
 .bd i + i{position:absolute;left:0;top:0;opacity:0}
-.bd.go i:first-child{animation:rollOut .4s var(--dg,0s) cubic-bezier(.5,0,.8,.4) both}
-.bd.go i + i{animation:rollIn .7s calc(var(--dg,0s) + .16s) cubic-bezier(.16,.8,.3,1) both}
+.bd.ch{clip-path:inset(-.03em -.1em)}   /* an odometer window: the old digit leaves through the top as the new one comes up */
+.bd.go i:first-child{animation:bOut .62s var(--dg,0s) cubic-bezier(.3,.9,.3,1) both}
+.bd.go i + i{opacity:1;animation:bIn .62s var(--dg,0s) cubic-bezier(.3,.9,.3,1) both}
+@keyframes bOut{to{transform:translateY(-104%)}}
+@keyframes bIn{from{transform:translateY(104%)}to{transform:none}}
 .bclock.in .bd{opacity:1;transform:none;filter:none;transition:transform 1s cubic-bezier(.16,.8,.3,1) var(--di),opacity .7s ease var(--di),filter .7s ease var(--di)}
 .bclock.out .bd{opacity:0;transform:translateY(-.2em);filter:blur(.04em);transition:transform .55s cubic-bezier(.5,0,.8,.4) var(--do),opacity .45s ease var(--do),filter .45s ease var(--do)}
 .bdate{position:absolute;left:0;right:0;top:100%;margin-top:.7em;text-align:center;font:300 clamp(13px,1.8vw,20px)/1 var(--f-flip);letter-spacing:.24em;text-transform:uppercase;color:rgba(255,255,255,.5);white-space:nowrap;opacity:0;transform:translateY(8px)}
@@ -350,9 +354,9 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 /* a task, written inside the capsule it stretches into */
 .bnote{position:absolute;left:0;top:0;pointer-events:none;display:flex;flex-direction:column;gap:.5em;will-change:transform}
 .bsub{display:flex;align-items:center;gap:8px;font:600 11px var(--f-ui);letter-spacing:.18em;text-transform:uppercase;color:#ffb35e;white-space:nowrap;opacity:0;transform:translateX(-10px)}
-.btitle{font:400 var(--ts,40px)/1.08 var(--f-flip);letter-spacing:.01em;color:#f6efe6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;clip-path:inset(0 100% 0 0);opacity:0}
+.btitle{font:400 var(--ts,40px)/1.08 var(--f-flip);letter-spacing:.01em;color:#f6efe6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;clip-path:inset(0 100% 0 0);opacity:0}   /* the wipe follows Amber's light (set from the script) */
 .bnote.in .bsub{opacity:1;transform:none;transition:opacity .6s ease .05s,transform .8s cubic-bezier(.16,.8,.3,1) .05s}
-.bnote.in .btitle{clip-path:inset(0 0 0 0);opacity:1;transition:clip-path .9s cubic-bezier(.45,0,.15,1) .12s,opacity .25s ease .12s}
+.bnote.in .btitle{opacity:1;transition:opacity .2s ease}
 .bnote.out .bsub,.bnote.out .btitle{opacity:0;transition:opacity .3s ease}
 .bword{position:absolute;left:0;right:0;top:0;text-align:center;font:300 clamp(18px,3.6vh,30px)/1 var(--f-flip);letter-spacing:.32em;text-transform:uppercase;color:#fff;opacity:0;pointer-events:none}
 
@@ -3957,7 +3961,7 @@ float eyeD(vec2 s, vec4 e){
 vec3 ramp(float h){
   vec3 c=mix(vec3(.02,.006,.002), vec3(.93,.42,.07), smoothstep(.04,.7,h));
   c=mix(c, vec3(1.,.72,.32), smoothstep(.58,1.,h));
-  return mix(c, vec3(1.,.93,.78), smoothstep(.98,1.5,h));
+  return mix(c, vec3(1.,.85,.6), smoothstep(.98,1.5,h));
 }
 void main(){
   vec2 p=vec2(gl_FragCoord.x, u_res.y-gl_FragCoord.y), q, s;
@@ -3986,9 +3990,12 @@ void main(){
     vec2 cp=(s-u_core)/r;
     float heat=E*(exp(-dot(cp,cp)*1.35)*(.5+.75*f2)+.1*f2);
     heat*=1.-u_dark*smoothstep(r*.85,r*1.5,length(s-vec2(-u_L,0.)))*.85;   // dark glass behind the words
+    float pk=smoothstep(0.,r,u_L);   // as a capsule: the face keeps its own light, and warms the glass near it
+    vec2 fc=(s-vec2(-u_L,r*.15))/r;
+    heat=max(heat, pk*E*.55*exp(-dot(fc,fc)*2.2)*(.6+.6*f2))+pk*E*.06*exp(-max(s.x+u_L,0.)/(r*3.));
     vec3 g=ramp(heat)*(.42+.58*nz);
     float fr=pow(1.-nz,3.);
-    g+=amber*fr*(.30+.70*smoothstep(-.7,.9,n.y))*(.3+.85*E)*(1.-.82*st);         // the rim, lit from inside
+    g+=amber*fr*(.30+.70*smoothstep(-.7,.9,n.y))*(.3+.85*E)*(1.-.9*st);          // the rim, lit from inside
     vec3 Ld=normalize(vec3(-.45,-.62,.64));
     float spec=pow(max(dot(n,Ld),0.),90.);
     float ln=length(n.xy), an=atan(n.y,n.x);
@@ -3996,9 +4003,11 @@ void main(){
     float lo=smoothstep(.72,.97,ln)*smoothstep(.2,.8,dot(n.xy/max(ln,1e-3),vec2(.6,.8)))*(1.-st);   // and a fainter glint low on the other side
     float e1=eyeD(s,u_e1), e2=eyeD(s,u_e2), ed=min(e1,e2);
     float em=clamp(.5-ed,0.,1.)*u_ex.z;
+    g*=1.-.35*exp(-max(ed,0.)/(r*.06));   // a little shade round the eyes, so they read against bright light
     g+=amber*u_ex.z*exp(-max(ed,0.)/(r*.045))*.4;
     g=mix(g, vec3(1.,.93,.8), em);
-    g+=(vec3(1.,.97,.92)*(spec*.35+sb*.06)+vec3(1.,.8,.55)*lo*.08)*u_gl;                                           // the glass is in front of the eyes
+    g+=(vec3(1.,.97,.92)*(spec*.35+sb*.06)+vec3(1.,.8,.55)*lo*.08)*u_gl;
+    g+=vec3(1.,.95,.88)*(1.-smoothstep(0.,.05,abs(n.y+.74)))*st*.045;   // a fine line of light along the top of the capsule                                           // the glass is in front of the eyes
     col=mix(col, g, clamp(.5-d,0.,1.));
   }
   col+=(h21(p+fract(u_t))-.5)/255.;   // dither: no banding in the dark falloff
@@ -4050,7 +4059,8 @@ void main(){
   function presentTime(withTask, prev) {
     // every minute it tells the time; every fifth minute (and when asked) it rises to become the clock's dot,
     // the other minutes it shows a small clock over its head and watches the minute tick over
-    const now = new Date(), full = !prev || now.getMinutes() % 5 === 0;
+    // dozing, it lets the small clock tell the minute without waking
+    const now = new Date(), full = !prev || now.getMinutes() % 5 === 0 && T - touched < 1800;
     present({ kind: 'time', text: hm(now), prev, small: !full, date: now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), hold: full ? 4.2 : 2.6 });
     const it = topTask(now);
     if (it && (withTask || T - taskAt > 290)) { taskAt = T; present({ kind: 'task', text: shortText(it.text), sub: dueLabel(it, now), hold: 5.5 }); }
@@ -4082,6 +4092,7 @@ void main(){
       noteEl.style.setProperty('--ts', s.ts.toFixed(1) + 'px'); noteEl.style.width = ''; noteEl.style.maxWidth = ((W * .9 - s.rp * 2.6) / D).toFixed(0) + 'px';
       noteEl.innerHTML = `<div class="bsub">${esc(s.sub || '')}</div><div class="btitle" dir="${dirOf(s.text)}">${esc(s.text)}</div>`;
       const cw = Math.ceil(noteEl.getBoundingClientRect().width + 2) * D;   // as wide as the words, within the screen
+      if ($('.btitle', noteEl).getBoundingClientRect().height > s.ts * 1.6) s.rp *= 1.15;   // two lines: a taller capsule
       s.cw = cw; s.Lp = lastLp = (cw + s.rp * .6) / 2;
       noteEl.style.width = (cw / D).toFixed(1) + 'px';
       noteEl.className = 'bnote';
@@ -4112,10 +4123,10 @@ void main(){
       } else if (t > .9 && t < bk_) { const g = (t - .9) % 7; tgx = g < 1.1 ? -.9 : g < 2.3 ? .9 : 0; tgy = g < 2.3 ? .15 : 0; gazeAt = T + 1; }   // it reads its own clock: the hours, the minutes, then you
     } else {
       mode = t >= 0 && t < bk_ + .65 ? 'pill' : 'home';
-      if (t > .35 && !show.inAt) { show.inAt = T; noteEl.className = 'bnote in'; }
+      if (t > .2 && !show.inAt) { show.inAt = T; noteEl.className = 'bnote in'; }
       if (t > bk_ && !show.outAt) { show.outAt = T; noteEl.className = 'bnote out'; }
       if (t > 1.6 && t < bk_) { const g = (t - 1.6) % 5; tgx = g < 1.4 ? .85 : g < 1.5 ? .3 : 0; tgy = 0; gazeAt = T + 1; if (g > 1.5 && g < 1.55 && T > happyT) happyT = T + 1; }
-      else if (t > .3 && t < 1.6) { tgx = .9; tgy = 0; gazeAt = T + .5; }   // it watches its light write the words
+      else if (t > .2 && t < 1.6) { tgx = .9; tgy = 0; gazeAt = T + .5; }   // it watches its light write the words
       if (show.alert && show.pings < 3 && t > .4 + show.pings * 1.4) { show.pings++; b.ring = 0; b.ringA = .25; }
     }
     if (t > bk_ + OUT + .2) {   // home again, and pleased with itself
@@ -4128,7 +4139,7 @@ void main(){
   /* ---------- a frame of life ---------- */
   function update(dt) {
     const t = ts();
-    rest += ((T - touched > 300 && !show ? 1 : 0) - rest) * (1 - Math.exp(-.6 * dt));
+    rest += ((T - touched > 300 && !(show && !show.small) ? 1 : 0) - rest) * (1 - Math.exp(-.6 * dt));
     flare = Math.max(0, flare - dt * 1.2);
     if (homeX !== null && T > homeAt) homeX = null;
     // idle moments: a glance, a little hop, a slow drift and back
@@ -4147,7 +4158,7 @@ void main(){
     // where it wants to be, and what shape
     let tx = (homeX ?? W / 2) + shX(), ty = homeY() + shY() + rest * R0 * .12, trad = R0 * (1 + .2 * bk + .012 * Math.sin(T * TAU / 5.2)), tL = 0, f = 1.25, z = .65;
     if (mode === 'clock') { tx = W / 2 + shX(); ty = show.cy + shY(); trad = show.rs; f = 1.7; z = .74; }
-    if (mode === 'pill') { tx = W / 2 + shX(); ty = show.cy + shY(); trad = show.rp; tL = t > .22 && t < back() + .3 ? show.Lp : 0; f = 1.7; z = .74; }
+    if (mode === 'pill') { tx = W / 2 + shX(); ty = show.cy + shY(); trad = show.rp; tL = t > .05 && t < back() + .3 ? show.Lp : 0; f = 1.7; z = .74; }
     if (show && t < 0) trad = R0 * .97;
     const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
     for (let i = 0; i < n; i++) {
@@ -4166,7 +4177,7 @@ void main(){
     b.ring += dt * R0 * 1.3; b.ringA = Math.max(0, b.ringA - dt * .45);
 
     // squash and stretch: stretched along the way it moves, squashed by a knock
-    const sp = Math.hypot(b.vx, b.vy), s = Math.min(.12, sp / (R0 * 26)) * (1 - b.L / (b.L + R0)), th = Math.atan2(b.vy, b.vx), c = Math.cos(th), si = Math.sin(th);
+    const sp = Math.hypot(b.vx, b.vy), s = Math.min(.09, sp / (R0 * 26)) * (1 - b.L / (b.L + R0)), th = Math.atan2(b.vy, b.vx), c = Math.cos(th), si = Math.sin(th);
     const a = 1 + s, ia = 1 / a, im = clamp(b.imp, -.14, .14), bx = 1 + im, by = 1 / bx;
     const A = [c * c * a + si * si * ia, c * si * (a - ia), c * si * (a - ia), si * si * a + c * c * ia];   // row-major
     F = [A[0] * bx, A[1] * by, A[2] * bx, A[3] * by];
@@ -4176,18 +4187,18 @@ void main(){
 
     // the light inside lags behind when it moves, and sits with the face in the capsule
     // in the capsule the light runs ahead of the words as they're written, then comes back to the face
-    const sweep = mode === 'pill' ? sstep(.25, 1.05, t) * (1 - sstep(1.3, 2.1, t)) : 0;
-    const ctx_ = mode === 'pill' ? lerp(-b.L, b.L * .9, sweep) : clamp(-b.vx * .03, -.3, .3) * b.rad, cty = mode === 'pill' ? 0 : b.rad * .2 + clamp(-b.vy * .03, -.3, .3) * b.rad, cf = mode === 'pill' ? 1.6 : 1;
+    const sweep = mode === 'pill' ? sstep(.2, .85, t) * (1 - sstep(.95, 1.6, t)) : 0;
+    const ctx_ = mode === 'pill' ? lerp(-b.L, b.L * .9, sweep) : clamp(-b.vx * .03, -.3, .3) * b.rad, cty = mode === 'pill' ? 0 : b.rad * .2 + clamp(-b.vy * .03, -.3, .3) * b.rad, cf = mode === 'pill' ? 2.4 : 1;
     for (let i = 0; i < n; i++) { spring(b, 'cx', ctx_, cf, .35, h); spring(b, 'cy', cty, cf, .35, h); }
 
     // eyes
     if (held) { tgx = clamp((ptr ? ptr.x - ptr.x0 : 0) / (R0 * 3), -1, 1) * .5; tgy = -.3; }
     for (let i = 0; i < n; i++) { spring(b, 'gx', tgx, 4.2, .82, h); spring(b, 'gy', tgy, 4.2, .82, h); }
-    const asleep = rest > .55 && !show, peace = breath && bk > 0, sq = T < squeezeT;
+    const asleep = rest > .55 && !(show && !show.small), peace = breath && bk > 0, sq = T < squeezeT;
     let tOpen = asleep || peace ? .12 : sq ? .12 : 1, tArc = held ? 0 : asleep || peace ? -1 : T < happyT ? 1 : 0, tRound = held ? 1 : 0;
     if (tArc) tOpen = 1;
     for (let i = 0; i < n; i++) { spring(b, 'open', tOpen, 3.2, .75, h); spring(b, 'arc', tArc, 3.4, .8, h); spring(b, 'round', tRound, 3, .85, h); }
-    const tE = (.95 + flare * .45 + bk * .18) * (1 - .5 * rest) * (show ? 1.05 : 1), tG = (1 + flare * .5 + bk * .4) * (1 - .45 * rest);
+    const tE = Math.min(1.1, .95 + flare * .45 + bk * .18) * (1 - .5 * rest) * (show ? 1.05 : 1), tG = (1 + flare * .5 + bk * .4) * (1 - .45 * rest);
     for (let i = 0; i < n; i++) { spring(b, 'E', tE, 1.1, .9, h); spring(b, 'G', tG, 1.1, .9, h); }
   }
   function kick(dir, v) {   // dir 1: squashed flat by the desk or the ceiling; -1: by a wall
@@ -4238,7 +4249,17 @@ void main(){
     }
     // the words follow the body
     if (show && show.kind === 'time') clockEl.style.transform = `translate(${((show.small ? b.x : W / 2 + shX()) / D).toFixed(1)}px,${((show.small ? show.cy + (b.y - homeY() - shY()) * .35 : show.cy + shY()) / D).toFixed(1)}px) translate(-50%,-50%)`;
-    if (show && show.kind === 'task') noteEl.style.transform = `translate(${((b.x - b.L + b.rad * .95) / D).toFixed(1)}px,${(b.y / D).toFixed(1)}px) translateY(-50%)`;
+    if (show && show.kind === 'task') {
+      const left = b.x - b.L + b.rad * .95;
+      noteEl.style.transform = `translate(${(left / D).toFixed(1)}px,${(b.y / D).toFixed(1)}px) translateY(-50%)`;
+      // the words are written where the light has been: the wipe runs just behind its front
+      const tl = show.title || (show.title = $('.btitle', noteEl)), tt = T - show.t0;
+      if (tl) {
+        const front = (b.x + b.cx + 40 * D - left) / D;
+        show.rev = tt > 1.05 ? 1e4 : Math.max(show.rev || 0, front);
+        tl.style.clipPath = `inset(-.2em ${Math.max(0, show.cw / D - show.rev).toFixed(1)}px -.2em 0)`;
+      }
+    }
     if (breath) {
       const p = (T - breath.t0) % 14, word = p < 4 ? 'Breathe in' : p < 8 ? 'Hold' : 'And out', pk = p < 4 ? p / 4 : p < 8 ? (p - 4) / 4 : (p - 8) / 6;
       if (wordEl.textContent !== word) wordEl.textContent = word;
