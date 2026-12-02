@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 /* Layout: black glass, the same language as dojo and taskvim. True black, no boxes: a section is a small title over a hairline rule.
-   Five pages swipe sideways; Home is the clock plus a glance column that links into every other page. Dark-only on purpose (AMOLED). */
+   Six pages swipe sideways (the last, the desk buddy, takes the whole screen); Home is the clock plus a glance column that links into every other page. Dark-only on purpose (AMOLED). */
 :root{
   --bg:#000;
   --text:#dedede;
@@ -324,6 +324,12 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .sess p code{font-family:var(--f-num);color:var(--text);font-size:12.5px}
 .sess .actions{margin:10px 0 0 16px}
 
+/* ---------- buddy: a page of its own that takes the whole screen; swipe right to leave ---------- */
+.app[data-page="buddy"]{grid-template-rows:0 minmax(0,1fr) 0;padding:0}
+.app[data-page="buddy"] .top,.app[data-page="buddy"] .dock{opacity:0;pointer-events:none;overflow:hidden;min-height:0;padding:0}
+#p-buddy{padding:0}
+#buddy{display:block;width:100%;height:100%;touch-action:none;transition:opacity 4s}
+
 /* ---------- dock ---------- */
 .dock{display:flex;justify-content:center;gap:clamp(14px,4vw,34px);padding-top:8px;font-size:12px}
 .dock button{color:var(--muted);padding:6px 2px;position:relative;transition:color .3s}
@@ -563,6 +569,11 @@ body:has(.app.alerting) #fauna{opacity:.4}
         </div>
       </div></section>
 
+      <!-- BUDDY -->
+      <section class="page" id="p-buddy" aria-label="Desk buddy"><div class="fit">
+        <canvas id="buddy" aria-label="Desk buddy: tap, stroke, pick up and throw it, or hold a finger on it to breathe together"></canvas>
+      </div></section>
+
     </div>
   </main>
 
@@ -572,6 +583,7 @@ body:has(.app.alerting) #fauna{opacity:.4}
     <button type="button" data-go="2">Calendar</button>
     <button type="button" data-go="3">Machines</button>
     <button type="button" data-go="4">Claude<span class="badge" id="badge"></span></button>
+    <button type="button" data-go="5">Buddy</button>
   </nav>
 </div>
 
@@ -1241,7 +1253,7 @@ const sky = (() => {
 })();
 
 /* ================= state ================= */
-const PAGES = ['home', 'tasks', 'calendar', 'machines', 'claude'];
+const PAGES = ['home', 'tasks', 'calendar', 'machines', 'claude', 'buddy'];
 const SCENE_NAMES = ['sunrise', 'cloudsea', 'storm', 'moonlit', 'lanterns', 'koi', 'rain', 'lumiere', 'orbit', 'off'];
 let scene = SCENE_NAMES.includes(store.get('ss-scene2')) ? store.get('ss-scene2') : 'cloudsea';
 let night = false, pageIndex = 0;
@@ -2338,6 +2350,7 @@ addEventListener('keydown', poke, true);
 setInterval(() => {
   if (idleUI || resting || !menu.hidden || !$('#athan').hidden || !$('#nudge').hidden || document.hidden) return;
   const home = PAGES[pageIndex] === 'home';
+  if (PAGES[pageIndex] === 'buddy') return;   // the buddy is a screen to leave up, it doesn't hand back to the clock
   if (Date.now() - lastTouch < (home ? IDLE_HOME : IDLE_AWAY)) return;
   if (!home) go(0);
   setIdle(true);
@@ -2450,7 +2463,9 @@ function go(i, instant) {
   if (instant) track.style.transition = 'none';
   track.style.transform = `translateX(${-pageIndex * 100}%)`;
   if (instant) requestAnimationFrame(() => { track.style.transition = ''; });
+  const was = app.dataset.page;
   app.dataset.page = PAGES[pageIndex];
+  if ((was === 'buddy') !== (PAGES[pageIndex] === 'buddy')) requestAnimationFrame(fitPages);   // the header and dock come and go
   $$('.page').forEach((p, k) => p.classList.toggle('on', k === pageIndex));
   $$('#dock button').forEach((b, k) => { b.classList.toggle('on', k === pageIndex); b.setAttribute('aria-current', k === pageIndex ? 'page' : 'false'); });
   try { history.replaceState(null, '', '#' + PAGES[pageIndex]); } catch {}
@@ -3854,6 +3869,703 @@ $('#p-home').addEventListener('pointerup', e => {
   if (Date.now() - d.t < 450 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) fauna.feed(e.clientX, e.clientY);
 });
 
+/* ================= desk buddy: a small creature with the whole screen to itself ================= */
+// Its own little world, not tied to the dashboard: a dark-glass jelly with glowing eyes on a hairline desk,
+// a plant, a glass of water, a ball, and now and then a firefly. It is soft-bodied: it crouches before it hops,
+// its top lags behind when it moves and wobbles when it lands, and its face eases between moods.
+// Tap it to boop it (twice for a flip), stroke it and it purrs hearts (too long and it gets shy), pick it up
+// and throw it (it spins, gets dizzy, and sulks if you keep doing it), hold a finger still on it and it
+// breathes with you (in 4, hold 4, out 6). Tap the glass and it has a drink, tap the plant and it waters it
+// (a leaf an hour at most, a flower at ten), throw the ball and it plays. Left alone it wanders, hums, chases
+// the firefly, sighs, kicks its ball about, gets sleepy and in the end falls asleep.
+const buddy = (() => {
+  const cv = $('#buddy'), x = cv.getContext('2d'), TAU = Math.PI * 2;
+  const B = { bond: 0, leaves: 3, watered: 0, seen: 0, ...loadJSON('ss-buddy', {}) };
+  B.leaves = Math.max(3, B.leaves);
+  const save = () => saveJSON('ss-buddy', B);
+  let W = 0, H = 0, D = 1, R = 40, desk = 0, acc = '#94e2d5', accAt = -9, T = 0, shown = false, font = 'sans-serif';
+  const F = { open: 1, happy: 0, smile: .35, mouth: 0, blush: .16, squint: 0, wide: 0, dizzy: 0, cross: 0 };   // the face, eased toward each mood
+  const b = { x: null, y: 0, vx: 0, vy: 0, s: 1, sv: 0, lean: 0, lv: 0, ang: 0, av: 0, crouch: 0, fk: 0, lx: 0, ly: 0, tlx: 0, tly: 0,
+    lookAt: 0, blinkT: -1, blinkAt: 2, la: .9, ra: -.9, held: false, walkTo: null, prep: null, nextIdea: 4, happy: 0, joy: 0, dizzy: 0,
+    grumpy: 0, shy: 0, wave: 0, rub: 0, sigh: 0, hum: 0, yawn: 0, task: null, sleep: false, sleepy: false, touched: 0, breath: null,
+    say: '', sayAt: 0, sayUntil: 0, sayN: 0, kick: 0, petPath: 0, petTime: 0, zAt: 0, throws: [], curious: 0, cx: 0, w: 0, h: 0, face: 1 };
+  const ball = { x: null, y: 0, vx: 0, vy: 0, rot: 0, held: false, played: -99 };
+  const glass = { level: .85, lift: 0, tilt: 0, tv: 0, hit: false };
+  const plant = { w: 0, wv: 0, grow: -9 };
+  const fly = { on: false, x: 0, y: 0, vx: 0, vy: 0, next: 20, until: 0, sit: 0, sitUntil: 0, seed: 0, perch: false };
+  const fx = [], motes = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random(), p: rand(0, TAU), s: rand(.4, 1) }));
+  let ptr = null, lastTap = -9;
+
+  const rgba = (hex, a) => { const h = hex.replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, c => c + c) : h, 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+  const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  const back = k => { const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };   // overshoots a little, then settles
+  const spow = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const plantX = () => W * .14, glassX = () => W * .86, br = () => R * .3;
+  const onGround = () => b.y === 0 && b.vy === 0;
+  const busy = () => b.held || b.breath || b.task || b.sleep;
+
+  /* ---------- sound: tiny blips, and a babble while it talks ---------- */
+  function blip(f0, f1, dur = .12, vol = .045, type = 'sine') {
+    if (quietNow() || b.sleep) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const t0 = actx.currentTime + .01, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur + .08);
+      o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur + .1);
+    } catch {}
+  }
+  function say(text, secs = 2.6) { b.say = text; b.sayAt = T; b.sayUntil = T + secs + text.length / 26; b.sayN = 0; }
+  const muse = (text, secs) => { if (T - b.sayAt > 6) say(text, secs); };   // unprompted talk: at most a line every 6 s
+  const maybe = (p, text, secs) => { if (Math.random() < p) say(text, secs); };
+  function emit(kind, px, py, n = 1, spread = 1) {
+    for (let i = 0; i < n; i++) fx.push({ kind, x: px + rand(-R, R) * .3 * spread, y: py + rand(-R, R) * .15 * spread,
+      vx: rand(-R, R) * (kind === 'spark' ? 2.4 : kind === 'splash' ? .8 : .5), vy: kind === 'drop' ? R * rand(.5, 1.5) : -R * rand(.8, 1.6) * (kind === 'spark' ? 1.6 : kind === 'splash' ? .6 : 1),
+      age: 0, life: kind === 'z' ? 2.6 : kind === 'drop' ? 1.5 : kind === 'spark' ? .7 : kind === 'splash' ? .3 : kind === 'note' ? 2.2 : 1.8, sz: rand(.8, 1.2) });
+  }
+  const head = () => ({ x: b.x, y: desk - b.y - b.h });
+  const happy = (secs = 1.2) => { b.happy = Math.max(b.happy, T + secs); };
+  const joy = (secs = 1.4) => { b.joy = Math.max(b.joy, T + secs); };
+  function wake() {
+    b.touched = T; b.sleepy = false;
+    if (!b.sleep) return;
+    b.sleep = false; b.rub = T + 1.3; b.yawn = T + 1.2; b.sv += 2; say('…hm?', 1.4); blip(300, 520, .25, .03);
+  }
+  function hop(vx, vy) { if (!b.prep && onGround()) b.prep = { at: T + .11, vx, vy }; }   // a crouch first, then up
+
+  /* ---------- physics, in small fixed steps so it's the same at 30 or 120 fps ---------- */
+  function step(o, h, ballish) {
+    const G = R * 22, rad = ballish ? br() : b.w / 2;
+    o.vy -= G * h; o.x += o.vx * h; o.y += o.vy * h;
+    let hit = 0;
+    if (o.y <= 0) {
+      hit = -o.vy; o.y = 0;
+      if (hit > R * (ballish ? 1.5 : 7)) { o.vy = hit * (ballish ? .58 : .3); o.vx *= ballish ? .9 : .7; }
+      else { o.vy = 0; if (!ballish) o.vx = 0; }
+    }
+    if (ballish && o.y === 0 && o.vy === 0) o.vx *= Math.pow(.4, h);
+    const top = desk - (ballish ? rad * 2 : b.h) - 4 * D;
+    if (o.y > top) { o.y = top; o.vy = -Math.abs(o.vy) * .3; }
+    if (o.x < rad || o.x > W - rad) {
+      const side = o.x < rad ? -1 : 1, v = Math.abs(o.vx);
+      o.x = side < 0 ? rad : W - rad; o.vx = -side * v * .55;
+      if (!ballish) { b.lv += side * .8; b.sv -= v / R * .08; if (v > R * 14 && b.throws.some(t => T - t < 4)) bonk(o.x + side * rad, desk - o.y - b.h / 2); }
+    }
+    if (ballish) o.rot += o.vx * h / rad;
+    return hit;
+  }
+  function land(hit, vx0) {
+    b.sv -= Math.min(7, hit / R * .26); b.lv += vx0 / (R * 3); b.flip = false;
+    b.ang = Math.atan2(Math.sin(b.ang), Math.cos(b.ang));
+    if (Math.abs(b.x - plantX()) < b.w * .6 + R * .3) plant.wv += (b.x < plantX() ? 1 : -1) * 4;
+    if (hit > R * 9 && b.throws.some(t => T - t < 4)) bonk(b.x, desk);
+    else if (hit > R * 6) blip(200, 120, .08, .03, 'triangle');
+  }
+  function bonk(px, py) {   // a hard landing or a wall: dizzy, then cross (properly cross if you keep doing it)
+    if (T < b.dizzy) return;
+    const rough = b.throws.filter(t => T - t < 30).length >= 3;
+    b.dizzy = T + 2.2; b.grumpy = T + 2.2 + (rough ? 6 : 2.5); b.flip = false;
+    say(rough ? 'rude.' : pick(['whoa…', 'oof', 'my head…']), 2);
+    blip(300, 120, .3, .05, 'triangle'); emit('spark', px, py, 6, 2);
+  }
+  function physics(h) {
+    if (!b.held) {
+      const vx0 = b.vx, wasUp = b.y > 0 || b.vy > 0, hit = step(b, h, false);
+      if (wasUp && hit > R * 1.5) land(hit, vx0);
+      if (b.y > 0) { b.ang += b.av * h; if (!b.flip) b.av *= Math.pow(.7, h); }
+    }
+    if (!ball.held) {
+      const hit = step(ball, h, true);
+      if (hit > R * 3) blip(160 + Math.min(200, hit / R * 8), 90, .05, Math.min(.04, hit / R * .002), 'triangle');
+      const touching = Math.abs(ball.x - glassX()) < R * .45 && ball.y < R * .5;   // a knock sets the glass rocking
+      if (touching && !glass.hit) { glass.tv += clamp(ball.vx / (R * 2), -4, 4); ball.vx *= -.4; }
+      glass.hit = touching;
+      if (Math.abs(ball.x - plantX()) < R * .4 && ball.y < R * .5 && Math.abs(ball.vx) > R) plant.wv += Math.sign(ball.vx) * 2;
+    }
+    const dx = ball.x - b.x, minD = b.w / 2 + br() * .8;   // the ball can't pass through it
+    if (!ball.held && !b.held && Math.abs(dx) < minD && ball.y < b.h * .55) {
+      const sd = Math.sign(dx || 1), nx = clamp(b.x + sd * minD, br(), W - br());
+      ball.x = nx; b.x = clamp(nx - sd * minD, b.w / 2, W - b.w / 2);   // against a wall it's the buddy that gives way
+      ball.vx = sd * Math.max(Math.abs(ball.vx), R * 1.5);
+    }
+    // springs: squash/stretch, the jelly lean (the top lags behind), and settling upright
+    const stretch = b.held ? .14 : b.y > 0 ? clamp(Math.abs(b.vy) / (R * 40), 0, .16) : 0;
+    const sT = 1 - .2 * b.crouch + stretch + (b.yawn > T ? .08 : 0) - (b.sigh > T ? .07 : 0) - (b.sleep ? .05 : 0);
+    b.sv += ((sT - b.s) * 300 - b.sv * 11) * h; b.s = clamp(b.s + b.sv * h, .6, 1.45);
+    const lT = clamp(-b.vx / (R * 16), -.4, .4) + (T < b.curious ? clamp((b.cx - b.x) / W, -.5, .5) * .35 : 0) + Math.sin(T * .8) * .02;
+    b.lv += ((lT - b.lean) * 170 - b.lv * 7) * h; b.lean = clamp(b.lean + b.lv * h, -.5, .5);
+    if (b.y === 0 || b.held) { b.av += (-b.ang * 150 - b.av * 10) * h; b.ang += b.av * h; }
+    plant.wv += (-plant.w * 60 - plant.wv * 3) * h; plant.w += plant.wv * h;
+    glass.tv += (-glass.tilt * 90 - glass.tv * 6) * h; glass.tilt = clamp(glass.tilt + glass.tv * h, -.35, .35);
+  }
+
+  /* ---------- breathing together ---------- */
+  function breathK() {
+    if (!b.breath) return 0;
+    const p = (T - b.breath.start) % 14;
+    return p < 4 ? ease(p / 4) : p < 8 ? 1 : 1 - ease((p - 8) / 6);
+  }
+  const breathWord = () => { const p = (T - b.breath.start) % 14; return p < 4 ? 'breathe in' : p < 8 ? 'hold' : 'and out'; };
+
+  /* ---------- its mind ---------- */
+  function think(dt) {
+    const hour = new Date().getHours(), night = hour >= 23 || hour < 6, lonely = T - b.touched, playing = T - ball.played < 25;
+    // sleepy, then asleep, when nobody has touched it in a while (sooner late at night)
+    if (!busy() && !playing && !fly.on && onGround()) {
+      if (!b.sleepy && lonely > (night ? 50 : 150)) { b.sleepy = true; b.yawn = T + 1.6; say('*yawn*', 1.4); }
+      if (lonely > (night ? 90 : 230)) { b.sleep = true; b.sleepy = false; b.walkTo = null; b.sleptAt = T; b.napEnd = T + rand(360, 900); muse('zz…', 1.6); }
+    }
+    if (b.sleep) {
+      if (!night && T > b.napEnd) {   // by day it only naps: wakes by itself, stretches, potters, then gets sleepy again
+        b.sleep = false; b.yawn = T + 1.6; b.rub = T + 1; b.touched = T - 150 + rand(120, 300); b.nextIdea = T + 2.5; return;
+      }
+      if (T > b.zAt) { b.zAt = T + 1.6; const h = head(); emit('z', h.x + b.w * .3, h.y, 1, .2); }
+      if (Math.random() < dt * .005) muse(pick(['mm…', '…ball…', 'zz']), 1.6);
+      return;
+    }
+    if (b.held || b.breath || !onGround() || b.prep || T < b.dizzy) return;
+
+    if (b.task) {   // go over to the glass or the plant, then do the thing
+      const k = b.task, side = k.kind === 'drink' ? -1 : 1, tx = clamp(k.x + side * (b.w * .5 + R * .45), b.w / 2, W - b.w / 2);
+      if (!k.until) {
+        if (Math.abs(tx - b.x) > R * .25) b.walkTo = tx;
+        else { b.walkTo = null; b.face = -side; k.until = T + (k.kind === 'sniff' ? 1.4 : 2.6); k.start = T; if (k.kind === 'sniff') b.lv -= side * 2; }
+      } else {
+        if (k.kind === 'water' && T - k.start > .5 && Math.random() < dt * 16) emit('drop', k.x + R * .15 + rand(-R, R) * .12, desk - b.h * 1.05, 1, .15);
+        if (k.kind === 'drink' && T - k.start > .6 && T - k.start < 2 && Math.random() < dt * 3) { blip(220, 160, .07, .025, 'triangle'); b.sv -= .6; }   // glug
+      }
+      if (k.until && T > k.until) { b.task = null; k.done(); }
+      return walk();
+    }
+    if (fly.on) {   // the firefly: watch it, follow it, jump at it; hold very still if it lands on you
+      if (fly.perch || T > fly.sit) { b.walkTo = null; b.tlx = clamp((fly.x - b.x) / (W * .25), -.4, .4); b.tly = -1; b.lookAt = T + .2; b.curious = T + .3; b.cx = b.x; return; }
+      b.tlx = clamp((fly.x - b.x) / (W * .25), -1, 1); b.tly = clamp((fly.y - (desk - b.h * .6)) / (H * .3), -1, 1); b.lookAt = T + .3;
+      if (Math.abs(fly.x - b.x) > R * .6) b.walkTo = clamp(fly.x, b.w / 2, W - b.w / 2);
+      if (Math.abs(fly.x - b.x) < R * 1.2 && fly.y > desk - b.h - R * 2.6 && T > b.kick) { b.kick = T + 2; b.walkTo = null; hop((fly.x - b.x) * 2, R * 6.4); }
+      return walk();
+    }
+    if (playing) {   // chase the ball, push it along, head it when it comes down
+      const dx = ball.x - b.x, reach = b.w / 2 + br();
+      if (ball.y > b.h * .5 && ball.vy < 0 && Math.abs(dx) < b.w * .45 && ball.y - b.h < br() * 1.3) {
+        ball.vy = Math.abs(ball.vy) * .6 + R * 5; ball.vx += dx * 3; b.sv -= 2; happy(); blip(380, 760, .1, .04);
+      } else if ((ball.x < b.w * .5 + br() * 2 || ball.x > W - b.w * .5 - br() * 2) && Math.abs(dx) < reach * 1.2 && ball.y < br() && T > b.kick) {
+        const dir = Math.sign(W / 2 - ball.x);   // stuck in a corner: scoop it back over its head
+        ball.vx = dir * R * rand(3, 5); ball.vy = R * rand(8, 10); b.kick = T + 1; b.sv -= 2; b.face = -dir; happy(.8); blip(300, 700, .12, .035, 'triangle');
+      } else if (Math.abs(dx) < reach * 1.05 && ball.y < br() && T > b.kick) {
+        const dir = Math.sign(dx) || b.face;
+        ball.vx = dir * R * rand(4, 9); ball.vy = R * rand(3, 8); b.kick = T + .9; b.face = dir; b.lv -= dir * 1.5; b.sv -= 1.2; happy(.8);
+        blip(260, 520, .08, .04, 'triangle'); if (Math.random() < .12) muse(pick(['hup!', 'yah!', 'mine!']), .8);
+      } else if (Math.abs(dx) > reach * .9) b.walkTo = ball.x - Math.sign(dx) * reach * .95;
+      return walk();
+    }
+    if (T > b.nextIdea && !reduce) {   // idle: wander, look about, hop, wiggle, hum; bored after a while
+      b.nextIdea = T + rand(3.5, 9);
+      const r = Math.random(), bored = lonely > 70;
+      if (b.sleepy) { if (r < .5) b.yawn = T + 1.6; else b.tly = .4; }
+      else if (bored && r < .22) { b.sigh = T + 2; muse(pick(['hmm…', '*sigh*']), 1.4); }
+      else if (bored && r < .4) { ball.played = T - 17; muse('ball time', 1.2); }
+      else if (r < .42) b.walkTo = clamp(b.x + rand(-1, 1) * W * .35, W * .24, W * .76);
+      else if (r < .62) { b.tlx = rand(-1, 1); b.tly = rand(-.7, .3); b.lookAt = T + rand(1, 2.5); }
+      else if (r < .72) hop(0, R * 3.4);
+      else if (r < .82) { b.sv -= 2.6; b.lv += rand(-1, 1) * 2; }
+      else if (r < .9) { b.hum = T + 2.6; const h = head(); emit('note', h.x + b.face * b.w * .35, h.y + b.h * .3, 1, .2); setTimeout(() => emit('note', b.x + b.face * b.w * .4, desk - b.y - b.h * .8, 1, .2), 700); }
+      else if (glass.level > .3 && r < .95) drink(true);           // errands of its own
+      else b.task = { kind: 'sniff', x: plantX(), done() { plant.wv += 2.5; happy(.8); muse(pick(['mm, leafy', 'growing…']), 1.4); } };
+    }
+    walk();
+  }
+  function walk() {   // it gets about by hopping
+    if (b.walkTo === null || b.prep) return;
+    const dx = b.walkTo - b.x;
+    if (Math.abs(dx) < R * .25) { b.walkTo = null; return; }
+    b.face = Math.sign(dx);
+    const vx = b.face * Math.min(R * 3.4, Math.abs(dx) * 2.8), span = Math.abs(vx) * .45 + b.w * .5;
+    const over = [plantX(), glassX()].some(px => (px - b.x) * b.face > 0 && Math.abs(px - b.x) < span && !(b.task && b.task.x === px && Math.abs(dx) < R * 2));
+    hop(vx, R * (over ? 5.4 : Math.abs(dx) > R * 3 ? 4.4 : 3.3));
+  }
+  function flyLife(dt) {
+    if (!fly.on) {
+      if (T > fly.next && (!b.sleep || Math.random() < .5) && !b.breath && !b.held && !b.task && T - ball.played > 25 && !reduce)
+        Object.assign(fly, { on: true, x: Math.random() < .5 ? -10 : W + 10, y: H * rand(.2, .45), vx: 0, vy: 0, until: T + rand(18, 28), seed: rand(0, 99), perch: false, sit: b.sleep ? T + rand(3, 6) : Math.random() < .45 ? T + rand(5, 10) : 1e9 }), fly.next = T + 1e9;
+      return;
+    }
+    let tx, ty;
+    const hx = b.x, hy = desk - b.y - b.h * b.s - R * .12;
+    if (fly.perch) {
+      fly.x = hx + R * .1; fly.y = hy;
+      if (T > fly.sitUntil || !onGround() || b.held) { fly.perch = false; fly.sit = 1e9; fly.vy = -R * 4; fly.until = Math.min(fly.until, T + 3); if (!b.sleep) { muse(pick(['bye!', 'oh…', 'come back!']), 1.4); b.wave = T + 1.6; } }
+      return;
+    }
+    if (T > fly.until) { tx = fly.x < W / 2 ? -60 : W + 60; ty = H * .1; if (fly.x < -40 || fly.x > W + 40) { fly.on = false; fly.next = T + rand(45, 100); return; } }
+    else if (T > fly.sit && onGround()) { tx = hx; ty = hy; if (Math.hypot(fly.x - hx, fly.y - hy) < R * .2) { fly.perch = true; fly.sitUntil = T + rand(4, 7) * (b.sleep ? 2 : 1); if (!b.sleep) { joy(.6); muse('oh…!', 1.6); } } }
+    else { tx = W * (.5 + .38 * Math.sin(T * .23 + fly.seed)); ty = H * (.38 + .16 * Math.sin(T * .37 + fly.seed * 2)); }
+    if (T < fly.sit && Math.hypot(fly.x - hx, fly.y - hy) < R * 1.3) { tx = fly.x + (fly.x - hx) * 3; ty = fly.y - R * 3; }   // it dodges a jumping buddy
+    const ax = (tx - fly.x) * 2.2 + Math.sin(T * 7 + fly.seed) * R * 3, ay = (ty - fly.y) * 2.2 + Math.cos(T * 5.3 + fly.seed) * R * 3;
+    fly.vx = (fly.vx + ax * dt) * Math.pow(.25, dt); fly.vy = (fly.vy + ay * dt) * Math.pow(.25, dt);
+    fly.x += fly.vx * dt; fly.y += fly.vy * dt;
+  }
+
+  /* ---------- the face: each mood is a set of targets the face eases toward ---------- */
+  function faceTargets() {
+    let o = 1, hp = 0, sm = .35, mo = 0, bl = .16, sq = 0, wd = 0;
+    const p = b.breath ? (T - b.breath.start) % 14 : -1;
+    if (b.sleep) { o = 0; sm = .1; mo = .1 + .05 * Math.sin(T * 1.4); bl = .12; }
+    else if (b.breath) { o = 0; sm = .25; mo = p >= 8 ? .35 : 0; bl = .2 + .3 * breathK(); }
+    else if (T < b.dizzy) { sm = -.2; mo = .3; }
+    else if (b.held) { wd = 1; mo = .6; sm = .2; bl = .3; }
+    else if (fly.perch) { wd = .6; sm = .6; mo = .2; bl = .5; }
+    else if (b.task && b.task.until && b.task.kind === 'drink') { mo = .3; sm = 0; o = .6; }
+    else if (T < b.grumpy) { sq = 1; sm = -.7; o = .8; bl = .05; }
+    else if (T < b.shy) { hp = 1; bl = .85; sm = .5; }
+    else if (T < b.joy) { hp = 1; mo = .7; sm = 1; bl = .6; }
+    else if (T < b.happy) { hp = 1; sm = .9; mo = .25; bl = .45; }
+    else if (b.yawn > T) { o = .1; mo = .85; sm = 0; }
+    else if (T < b.rub) o = .3;
+    else if (b.sleepy) { o = .45; sm = .15; }
+    else if (T < b.sigh) { o = .55; sm = -.15; mo = .15; }
+    else if (T < b.hum) { mo = .2 + .18 * Math.abs(Math.sin(T * 7)); sm = .3; o = .8; }
+    else if (T < b.curious || fly.on) { wd = .35; sm = .25; }
+    return { o, hp, sm, mo, bl, sq, wd };
+  }
+  function easeFace(dt) {
+    const t = faceTargets(), k = (1 - Math.exp(-dt * 11)), kk = (1 - Math.exp(-dt * 7));
+    F.open += (t.o - F.open) * k; F.happy += (t.hp - F.happy) * k; F.smile += (t.sm - F.smile) * kk; F.mouth += (t.mo - F.mouth) * k;
+    F.blush += (t.bl - F.blush) * kk; F.squint += (t.sq - F.squint) * k; F.wide += (t.wd - F.wide) * k;
+    const k8 = 1 - Math.exp(-dt * 8); F.dizzy += ((T < b.dizzy ? 1 : 0) - F.dizzy) * k8; F.cross += ((T < b.grumpy && T > b.dizzy ? 1 : 0) - F.cross) * k8;
+    if (T > b.lookAt && !fly.on) {
+      if (T - ball.played < 25) { b.tlx = clamp((ball.x - b.x) / (W * .25), -1, 1); b.tly = clamp(-(ball.y - b.h * .6) / (H * .3), -1, 1); }
+      else if (Math.random() < dt * .5) { b.tlx = rand(-1, 1) * .7; b.tly = rand(-.5, .3); }
+    }
+    if (T < b.grumpy && T > b.dizzy) { b.tlx = b.face > 0 ? 1 : -1; b.tly = .2; }   // sulking: won't look at you
+    if (T < b.shy) { b.tlx = Math.sin(T * 2) > 0 ? .9 : -.9; b.tly = .5; }
+    const ek = (1 - Math.exp(-dt * 18)); b.lx += (b.tlx - b.lx) * ek; b.ly += (b.tly - b.ly) * ek;   // eyes dart, like real saccades
+    b.fk += ((b.face || 1) - b.fk) * (1 - Math.exp(-dt * 6));   // the body turns slower
+    if (T > b.blinkAt) { b.blinkT = T; b.blinkAt = T + (Math.random() < .2 ? .3 : rand(2, 6)) * (b.sleepy ? .6 : 1); }
+  }
+  const blinkK = () => { const p = (T - b.blinkT) / (b.sleepy ? .35 : .17); return p >= 0 && p <= 1 ? Math.sin(p * Math.PI) : 0; };
+
+  function update(dt) {
+    T += dt;
+    if (b.x === null) { b.x = W * .45; ball.x = W * .68; }
+    b.x = clamp(b.x, b.w / 2, W - b.w / 2); ball.x = clamp(ball.x, br(), W - br());
+    if (T - accAt > 3) { accAt = T; acc = css('--accent') || acc; font = css('--f-flip') || font; }
+    // hold-to-breathe: a finger kept still on it
+    if (ptr) b.touched = T;
+    if (ptr && ptr.target === 'body' && ptr.mode === 'tap' && T - ptr.t0 > .55) { ptr.mode = 'breathe'; b.breath = { start: T, word: '' }; b.walkTo = null; b.task = null; }
+    if (b.breath) { const w = breathWord(); if (w !== b.breath.word) { b.breath.word = w; say(w, 30); blip(w === 'hold' ? 440 : 330, w === 'and out' ? 250 : 440, .4, .018); } }
+    if (b.prep) { b.crouch = Math.min(1, b.crouch + dt * 12); if (T >= b.prep.at) { b.vx = b.prep.vx; b.vy = b.prep.vy; b.sv += 3.2; b.lv += -b.prep.vx / (R * 5); b.prep = null; } }
+    else b.crouch = Math.max(0, b.crouch - dt * 10);
+    think(dt); flyLife(dt);
+    const n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;
+    for (let i = 0; i < n; i++) physics(h);
+    easeFace(dt);
+    // arms ease toward a pose for the moment
+    const wob = Math.sin(T * 2.2) * .05;
+    let la = .7 + wob, ra = .7 + wob;
+    if (b.held || T < b.dizzy) { la = 2.5 + Math.sin(T * 9) * .35; ra = 2.5 + Math.sin(T * 9 + 1) * .35; }
+    else if (b.y > 0 || b.prep) { la = ra = b.prep ? .35 : 1.75; }
+    else if (T < b.rub) { la = ra = -2.1 + Math.sin(T * 16) * .15; }   // rubbing its eyes
+    else if (T < b.shy) { la = ra = -2.25; }                            // hands over its face
+    else if (b.yawn > T || breathK() > .4) { la = ra = 2.75; }
+    else if (T < b.joy) { la = 2.6 + Math.sin(T * 16) * .25; ra = 2.6 + Math.sin(T * 16 + 1.5) * .25; }
+    else if (T < b.happy) { la = 1.45 + Math.sin(T * 14) * .3; ra = 1.45 + Math.sin(T * 14 + 1.5) * .3; }
+    else if (T < b.grumpy) { la = ra = -.35; }                          // arms folded in a huff
+    if (T < b.wave && !b.held) ra = 2.55 + Math.sin(T * 12) * .45;
+    if (b.task && b.task.until && b.task.kind !== 'sniff') { if (b.face > 0) ra = 2.2; else la = 2.2; }   // reaching for the glass or over the plant
+    const ak = 1 - Math.exp(-dt * 12); b.la += (la - b.la) * ak; b.ra += (ra - b.ra) * ak;
+    // the glass rises to its mouth and goes back down
+    const drinking = b.task && b.task.kind === 'drink' && b.task.until && T - b.task.start < 2.2;
+    glass.lift += ((drinking ? 1 : 0) - glass.lift) * (1 - Math.exp(-dt * 5));
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const p = fx[i]; p.age += dt; if (p.age > p.life) { fx.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.kind === 'drop') { p.vy += R * 20 * dt; if (p.y > desk - R * .5) { p.age = p.life; emit('splash', p.x, desk - R * .5, 2, .2); } }
+      else if (p.kind === 'splash') p.vy += R * 12 * dt;
+      else if (p.kind === 'spark') { p.vx *= Math.pow(.05, dt); p.vy *= Math.pow(.05, dt); } else p.x += Math.sin(p.age * 4 + p.sz * 9) * R * .3 * dt;
+    }
+  }
+
+  /* ---------- tasks ---------- */
+  function drink(own) {
+    if (glass.level < .2) { if (own) return; glass.level = .9; happy(1.6); say('thank you!'); blip(400, 900, .5, .03); return; }
+    if (!own) wake();
+    b.task = { kind: 'drink', x: glassX(), done() { glass.level = Math.max(.1, glass.level - .25); happy(1.4); (own ? muse : say)(pick(['ahh', 'you drink too?', 'refreshing!', 'mm, water']), 2); } };
+  }
+  function waterPlant() {
+    wake();
+    b.task = { kind: 'water', x: plantX(), done() {
+      plant.wv += 3;
+      if (Date.now() - B.watered > 3600e3) {
+        B.watered = Date.now(); B.leaves = Math.min(10, B.leaves + 1); save(); plant.grow = T;
+        joy(2); hop(0, R * 4); say(B.leaves >= 10 ? 'it bloomed!!' : 'a new leaf!'); blip(600, 1200, .4, .03);
+        emit('spark', plantX(), desk - R * (.6 + .17 * Math.min(9, B.leaves)), 8, 1.5);
+      } else say('it’s had enough', 2);
+    } };
+  }
+
+  /* ---------- drawing ---------- */
+  function drawDesk() {
+    const g = x.createLinearGradient(0, desk, 0, H);
+    g.addColorStop(0, 'rgba(255,255,255,.035)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, desk, W, H - desk);
+    const l = x.createLinearGradient(0, 0, W, 0), c = clamp(b.x / W, .05, .95);
+    l.addColorStop(0, 'rgba(255,255,255,.04)'); l.addColorStop(Math.max(0, c - .18), 'rgba(255,255,255,.12)');
+    l.addColorStop(c, rgba(acc, .55 - Math.min(.4, b.y / (R * 8)))); l.addColorStop(Math.min(1, c + .18), 'rgba(255,255,255,.12)'); l.addColorStop(1, 'rgba(255,255,255,.04)');
+    x.fillStyle = l; x.fillRect(0, desk, W, Math.max(1, D));
+    const k = Math.max(0, 1 - b.y / (R * 6)), rg = x.createRadialGradient(b.x, desk, 0, b.x, desk, R * 1.7);   // a pool of light under it, fainter as it rises
+    rg.addColorStop(0, rgba(acc, .13 * k)); rg.addColorStop(1, rgba(acc, 0));
+    x.fillStyle = rg; x.fillRect(b.x - R * 1.7, desk - R * .45, R * 3.4, R * .9);
+    x.fillStyle = 'rgba(0,0,0,.5)'; x.beginPath(); x.ellipse(b.x, desk + D, b.w * .42 * (1 - Math.min(.6, b.y / (R * 8))), R * .06, 0, 0, TAU); x.fill();
+    for (const m of motes) {   // dust drifting in the light
+      const mx = ((m.x * W + Math.sin(T * .1 + m.p) * R) % W + W) % W, my = desk - (m.y * H * .55 + T * R * .05 * m.s) % (H * .55);
+      x.fillStyle = `rgba(255,255,255,${.05 + .05 * Math.sin(T * .7 + m.p)})`; x.beginPath(); x.arc(mx, my, D * m.s * 1.2, 0, TAU); x.fill();
+    }
+  }
+  function drawPlant() {
+    const px = plantX(), pw = R * .62, ph = R * .5, n = Math.min(9, B.leaves), sway = Math.sin(T * .9) * .05 + plant.w * .2;
+    x.lineWidth = Math.max(1, D * 1.1); x.strokeStyle = 'rgba(255,255,255,.28)'; x.fillStyle = '#060606';
+    x.beginPath(); x.moveTo(px - pw / 2, desk - ph); x.lineTo(px + pw / 2, desk - ph); x.lineTo(px + pw * .38, desk); x.lineTo(px - pw * .38, desk); x.closePath(); x.fill(); x.stroke();
+    const gk = clamp((T - plant.grow) / .9, 0, 1), sh = R * (.35 + .17 * (n - 1 + back(gk))), tx = px + Math.sin(sway) * sh, ty = desk - ph - sh;
+    x.strokeStyle = rgba(acc, .5); x.beginPath(); x.moveTo(px, desk - ph); x.quadraticCurveTo(px + Math.sin(sway) * sh * .3, desk - ph - sh * .55, tx, ty); x.stroke();
+    for (let i = 0; i < n; i++) {
+      const k = (i + 1) / (n + 1), side = i % 2 ? 1 : -1, ex = px + (tx - px) * k * k, ey = desk - ph - sh * k, sc = i === n - 1 ? back(gk) : 1;
+      x.save(); x.translate(ex, ey); x.rotate(side * (.75 - k * .25) + sway * 3 + Math.sin(T * 1.3 + i) * .05); x.scale(sc, sc);
+      x.fillStyle = rgba(acc, .3 + .3 * k); x.beginPath(); x.ellipse(side * R * .15, 0, R * .16, R * .065, 0, 0, TAU); x.fill(); x.restore();
+    }
+    if (B.leaves >= 10) {   // in bloom
+      x.save(); x.translate(tx, ty); x.rotate(T * .2); x.scale(back(gk), back(gk));
+      for (let i = 0; i < 6; i++) { x.rotate(TAU / 6); x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.ellipse(R * .09, 0, R * .09, R * .045, 0, 0, TAU); x.fill(); }
+      x.fillStyle = acc; x.beginPath(); x.arc(0, 0, R * .05, 0, TAU); x.fill(); x.restore();
+    }
+  }
+  function glassShape(gx, gy, s, level, tilt) {
+    const gw = R * .34 * s, gh = R * .55 * s;
+    x.save(); x.translate(gx, gy); x.rotate(tilt);
+    const lv = clamp(level, 0, 1) * gh * .9;
+    if (lv > 0) {
+      const top = gw * (.4 + .1 * lv / gh), slosh = Math.sin(T * 3) * D * .8 - tilt * gw * .6;
+      x.fillStyle = rgba(acc, .32);
+      x.beginPath(); x.moveTo(-gw * .4, 0); x.lineTo(gw * .4, 0); x.lineTo(top, -lv - slosh);
+      for (let i = 10; i >= 0; i--) x.lineTo(-top + 2 * top * i / 10, -lv + slosh * (i / 5 - 1) + Math.sin(T * 3 + i) * D * .6);
+      x.closePath(); x.fill();
+    }
+    x.strokeStyle = 'rgba(255,255,255,.32)'; x.lineWidth = Math.max(1, D * 1.1);
+    x.beginPath(); x.moveTo(-gw * .5, -gh); x.lineTo(-gw * .4, 0); x.lineTo(gw * .4, 0); x.lineTo(gw * .5, -gh); x.stroke();
+    x.restore();
+  }
+  function drawGlass() {
+    const k = ease(clamp(glass.lift, 0, 1)), mouthX = b.x + b.face * b.w * .2, mouthY = desk - b.y - b.h * .12;
+    const gx = glassX() + (mouthX - glassX()) * k, gy = desk + (mouthY - desk) * k;
+    glassShape(gx, gy, 1 - .2 * k, glass.level, glass.tilt - b.face * k * .9);
+  }
+  function drawBall() {
+    const r = br(), cx = ball.x, cy = desk - ball.y - r;
+    x.save(); x.translate(cx, cy); x.rotate(ball.rot);
+    x.fillStyle = '#0c0c0e'; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill();
+    x.strokeStyle = rgba(acc, .7); x.lineWidth = r * .16; x.beginPath(); x.arc(0, 0, r * .62, -.9, .9); x.stroke();
+    x.beginPath(); x.arc(0, 0, r * .62, Math.PI - .9, Math.PI + .9); x.stroke();
+    x.restore();
+    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = Math.max(1, D); x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.stroke();
+  }
+  function drawFly() {
+    if (!fly.on) return;
+    const pulse = .6 + .4 * Math.sin(T * 6 + fly.seed), g = x.createRadialGradient(fly.x, fly.y, 0, fly.x, fly.y, R * .45);
+    g.addColorStop(0, `rgba(249,226,175,${.45 * pulse})`); g.addColorStop(1, 'rgba(249,226,175,0)');
+    x.fillStyle = g; x.fillRect(fly.x - R * .45, fly.y - R * .45, R * .9, R * .9);
+    x.fillStyle = `rgba(255,246,220,${.6 + .4 * pulse})`; x.beginPath(); x.arc(fly.x, fly.y, D * 1.8, 0, TAU); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = D; const fl = Math.sin(T * 40) * D * 2.5;
+    x.beginPath(); x.moveTo(fly.x - D * 3, fly.y - D * 2 + fl); x.lineTo(fly.x, fly.y); x.lineTo(fly.x + D * 3, fly.y - D * 2 + fl); x.stroke();
+  }
+  function limb(side, sx, sy, ang, len, lw) {   // a soft arm with a round hand; ang: 0 down, π/2 out, π up, < 0 inward
+    const ex = sx + side * Math.sin(ang) * len, ey = sy + Math.cos(ang) * len;
+    x.lineCap = 'round';
+    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = lw + 2.4 * D; x.beginPath(); x.moveTo(sx, sy); x.lineTo(ex, ey); x.stroke();
+    x.strokeStyle = '#1c1c20'; x.lineWidth = lw; x.beginPath(); x.moveTo(sx, sy); x.lineTo(ex, ey); x.stroke();
+    x.fillStyle = '#202024'; x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = Math.max(1, D);
+    x.beginPath(); x.arc(ex, ey, lw * .6, 0, TAU); x.fill(); x.stroke();
+    return { x: ex, y: ey };
+  }
+  const inFront = a => a > 1.4 || a < 0;
+  function blobPath(w, h, wob) {
+    x.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = i / 48 * TAU, c = Math.cos(a), s = Math.sin(a), r = 1 + wob * Math.sin(a * 3 + T * 9) * (s > 0 ? 1 : .3);
+      const px = w / 2 * spow(c, .8) * r, py = -h / 2 - h / 2 * (s > 0 ? spow(s, .85) : spow(s, .45)) * r;
+      i ? x.lineTo(px, py) : x.moveTo(px, py);
+    }
+    x.closePath();
+  }
+  function drawBuddy() {
+    const bk = breathK(), sc = 1 + .22 * bk, bob = b.sleep ? Math.sin(T * 1.4) * .035 : b.breath ? 0 : Math.sin(T * 2.2) * .014;
+    const sy = b.s * sc * (1 + bob), sx = sc / Math.sqrt(b.s) * (1 - bob * .5);
+    const w = b.w * sx, h = b.h * sy, wob = clamp(Math.abs(b.sv) * .006 + Math.abs(b.lv) * .01, 0, .04);
+    if (bk > .02) {   // a soft halo grows as you breathe in
+      x.strokeStyle = rgba(acc, .16 * bk); x.lineWidth = D * 1.2;
+      x.beginPath(); x.ellipse(b.x, desk - h / 2, w * (.7 + .25 * bk), h * (.68 + .25 * bk), 0, 0, TAU); x.stroke();
+    }
+    x.save(); x.translate(b.x, desk - b.y);
+    x.translate(0, -h / 2); x.rotate(b.ang); x.translate(0, h / 2);
+    x.transform(1, 0, -b.lean, 1, 0, 0);   // jelly: the top lags behind
+
+    // feet, then arms, both behind the body so it hides where they join
+    const fw = w * .11, fh = h * .07, lift = b.y > 0 ? fh * .7 : 0;
+    x.fillStyle = '#101012'; x.strokeStyle = 'rgba(255,255,255,.15)'; x.lineWidth = Math.max(1, D);
+    for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * w * .22 + b.fk * w * .03, -fh * .3 + lift, fw, fh, 0, 0, TAU); x.fill(); x.stroke(); }
+    const lw = R * .2, shY = -h * .36, armL = a => R * (a < 0 ? .62 : .55), task = b.task && b.task.until && b.task.kind !== 'sniff';
+    const front = [];
+    for (const [side, a] of [[-1, b.la], [1, b.ra]]) {
+      if (inFront(a) || task) front.push([side, a]);
+      else limb(side, side * w * .46, shY, a, armL(a), lw);
+    }
+
+    // the body: dark glass with a hairline rim, a soft highlight, the accent glowing up from the desk
+    blobPath(w, h, wob);
+    const g = x.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, '#242428'); g.addColorStop(1, '#060607');
+    x.fillStyle = g; x.fill();
+    x.save(); x.clip();
+    const rg = x.createRadialGradient(0, R * .2, 0, 0, R * .2, w * .7); rg.addColorStop(0, rgba(acc, .22 + .25 * bk)); rg.addColorStop(1, rgba(acc, 0));
+    x.fillStyle = rg; x.fillRect(-w, -h * 1.1, w * 2, h * 1.3);
+    x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.ellipse(-w * .2 - b.lean * w * .1, -h * .8, w * .22, h * .08, -.4, 0, TAU); x.fill();
+    x.restore();
+    blobPath(w, h, wob); x.strokeStyle = 'rgba(255,255,255,.17)'; x.lineWidth = Math.max(1, D * 1.2); x.stroke();
+
+    // the face turns with it: everything shifts toward where it looks and faces
+    const ox = b.lx * w * .09 + b.fk * w * .04, ex = w * .21, ey = -h * .56 + b.ly * h * .07;
+    const size = 1 + .28 * F.wide, ew = w * .088 * size, eF = h * .22 * size;
+    const open = clamp(F.open * (1 - blinkK()) * (1 - F.happy), 0, 1);
+    x.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      const cx = s * ex * (1 - s * b.lx * .08) + ox, cy = ey;
+      const gl = x.createRadialGradient(cx, cy, 0, cx, cy, ew * 1.9);   // the glow: a soft gradient, cheaper than shadowBlur
+      gl.addColorStop(0, `rgba(255,255,255,${.22 * Math.max(open, .35)})`); gl.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gl; x.fillRect(cx - ew * 1.9, cy - ew * 1.9, ew * 3.8, ew * 3.8);
+      x.fillStyle = '#f4f4f4'; x.strokeStyle = '#f4f4f4'; x.lineWidth = ew * .5;
+      if (F.dizzy > .02) {
+        x.globalAlpha = F.dizzy; x.lineWidth = ew * .28; x.beginPath();
+        for (let i = 0; i < 30; i++) { const a = i * .45 + T * 10 * s, r = ew * .05 * i / 1.6 * F.dizzy; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+        x.stroke(); x.globalAlpha = 1 - F.dizzy; x.lineWidth = ew * .5;
+      }
+      const eh = eF * open;
+      if (eh > ew * .3) {
+        const top = cy - eh / 2 + (eF - eh) * .2;
+        x.beginPath(); x.roundRect ? x.roundRect(cx - ew / 2, top, ew, eh, ew / 2) : x.ellipse(cx, cy, ew / 2, eh / 2, 0, 0, TAU); x.fill();
+        x.fillStyle = 'rgba(0,0,0,.5)';
+        x.beginPath(); x.arc(cx + b.lx * ew * .18, top + eh * .3 + b.ly * eh * .12, ew * .17, 0, TAU); x.fill();
+      }
+      const closed = clamp(1 - eh / (ew * .7), 0, 1) * (1 - F.happy);
+      const ga = 1 - F.dizzy;
+      if (closed > .02) { x.globalAlpha = closed * ga; x.beginPath(); x.arc(cx, cy - ew * .35, ew * .8, .22 * Math.PI, .78 * Math.PI); x.stroke(); }
+      if (F.happy > .02) { x.globalAlpha = F.happy * ga; x.beginPath(); x.arc(cx, cy + ew * .6, ew * .95, 1.2 * Math.PI, 1.8 * Math.PI); x.stroke(); }
+      x.globalAlpha = 1;
+      if (F.squint > .02 && eh > ew * .3) {   // a cross brow: a dark lid sloping down toward the middle
+        x.fillStyle = '#1c1c20'; const k = F.squint, inn = -s;
+        x.beginPath(); x.moveTo(cx - ew, cy - eF); x.lineTo(cx + ew, cy - eF);
+        x.lineTo(cx + inn * ew * .6, cy - eF * .5 + eF * .42 * k); x.lineTo(cx - inn * ew * .6, cy - eF * .5 + eF * .05 * k); x.closePath(); x.fill();
+      }
+    }
+    x.fillStyle = rgba(acc, F.blush * .75);
+    for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * w * .31 + ox * .6, ey + eF * .6, w * .066 * (1 + F.blush * .3), h * .03, 0, 0, TAU); x.fill(); }
+    const mx = ox * .75, my = ey + eF * .62, mw = w * .05;
+    x.strokeStyle = 'rgba(255,255,255,.62)'; x.lineWidth = Math.max(1, ew * .2);
+    // one mouth that morphs: a line curve fades into an open mouth, which blends from an "o" to a wide grin
+    const ss = (a0, a1, v) => { const k = clamp((v - a0) / (a1 - a0), 0, 1); return k * k * (3 - 2 * k); };
+    const op = ss(.04, .16, F.mouth), grin = ss(.35, .65, F.smile);
+    if (op < .98) { x.globalAlpha = 1 - op; x.beginPath(); x.moveTo(mx - mw, my); x.quadraticCurveTo(mx, my + F.smile * w * .06, mx + mw, my); x.stroke(); }
+    if (op > .02) {
+      const mh = w * .055 * Math.max(F.mouth, .08), hw = mw * ((.55 + .3 * F.mouth) * (1 - grin) + 1.1 * grin);
+      x.globalAlpha = op; x.fillStyle = '#000'; x.beginPath();
+      x.moveTo(mx - hw, my + mh * .6 * (1 - grin));
+      x.bezierCurveTo(mx - hw, my + mh * (1.6 + 1 * grin), mx + hw, my + mh * (1.6 + 1 * grin), mx + hw, my + mh * .6 * (1 - grin));   // bottom
+      x.bezierCurveTo(mx + hw, my - mh * (1 - grin), mx - hw, my - mh * (1 - grin), mx - hw, my + mh * .6 * (1 - grin));                 // top, flat for a grin
+      x.fill(); x.stroke();
+      if (grin > .05) { x.globalAlpha = op * grin; x.fillStyle = rgba(acc, .55); x.beginPath(); x.ellipse(mx, my + mh * 1.25, mw * .45, mh * .35, 0, 0, TAU); x.fill(); }
+    }
+    x.globalAlpha = 1;
+    for (const [side, a] of front) {
+      const hand = limb(side, side * w * .46, shY, a, armL(a), lw);
+      if (task && b.task.kind === 'water' && side === b.face) {   // a little hairline watering can, tipped over the plant
+        x.save(); x.translate(hand.x, hand.y); x.rotate(side * .5);
+        x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = Math.max(1, D * 1.1); x.fillStyle = '#0b0b0d';
+        const cw = R * .3, ch = R * .24; x.beginPath(); x.rect(-cw / 2, -ch * .2, cw, ch); x.fill(); x.stroke();
+        x.beginPath(); x.moveTo(side * cw / 2, ch * .5); x.lineTo(side * cw * 1.1, ch * .05); x.stroke();
+        x.beginPath(); x.arc(0, -ch * .2, cw * .3, Math.PI, 0); x.stroke();
+        x.restore();
+      }
+    }
+    if (F.dizzy > .02) for (let i = 0; i < 3; i++) {   // stars round a dizzy head
+      const a = T * 5 + i * TAU / 3; x.fillStyle = `rgba(255,255,255,${.8 * F.dizzy})`;
+      x.beginPath(); x.arc(Math.cos(a) * w * .42, -h * 1.06 + Math.sin(a) * h * .08, R * .05 * F.dizzy, 0, TAU); x.fill();
+    }
+    if (F.cross > .02) {   // a little cross mark of annoyance
+      x.strokeStyle = rgba(acc, .8 * F.cross); x.lineWidth = D * 1.6; const ax = -b.face * w * .38, ay = -h * .95, a = R * .08 * F.cross * (1 + .15 * Math.sin(T * 10));
+      x.beginPath(); x.moveTo(ax - a, ay - a * .3); x.lineTo(ax + a, ay + a * .3); x.moveTo(ax - a * .3, ay - a); x.lineTo(ax + a * .3, ay + a); x.stroke();
+    }
+    x.restore();
+  }
+  function drawFx() {
+    for (const p of fx) {
+      const k = p.age / p.life, a = k < .15 ? k / .15 : 1 - (k - .15) / .85;
+      x.globalAlpha = clamp(a, 0, 1);
+      if (p.kind === 'heart') {
+        const s = R * .14 * p.sz * back(Math.min(1, k * 4)) * (1 + k * .3);
+        x.fillStyle = acc; x.beginPath(); x.moveTo(p.x, p.y + s * .9);
+        x.bezierCurveTo(p.x - s * 1.6, p.y - s * .3, p.x - s * .6, p.y - s * 1.3, p.x, p.y - s * .35);
+        x.bezierCurveTo(p.x + s * .6, p.y - s * 1.3, p.x + s * 1.6, p.y - s * .3, p.x, p.y + s * .9); x.fill();
+      } else if (p.kind === 'z') {
+        x.fillStyle = 'rgba(255,255,255,.6)'; x.font = `300 ${R * (.3 + k * .3)}px ${font}`; x.fillText('z', p.x + k * R * .6, p.y);
+      } else if (p.kind === 'spark') {
+        const s = R * .08 * (1 - k * .5); x.fillStyle = k < .4 ? '#fff' : acc;
+        x.beginPath(); x.moveTo(p.x, p.y - s * 2); x.lineTo(p.x + s * .5, p.y - s * .5); x.lineTo(p.x + s * 2, p.y); x.lineTo(p.x + s * .5, p.y + s * .5);
+        x.lineTo(p.x, p.y + s * 2); x.lineTo(p.x - s * .5, p.y + s * .5); x.lineTo(p.x - s * 2, p.y); x.lineTo(p.x - s * .5, p.y - s * .5); x.fill();
+      } else if (p.kind === 'splash') {
+        x.fillStyle = rgba(acc, .7); x.beginPath(); x.arc(p.x, p.y, R * .02, 0, TAU); x.fill();
+      } else if (p.kind === 'note') {
+        x.fillStyle = 'rgba(255,255,255,.55)'; x.font = `300 ${R * .34}px ${font}`; x.fillText('♪', p.x + Math.sin(p.age * 3) * R * .15, p.y);
+      } else if (p.kind === 'drop') {
+        x.fillStyle = rgba(acc, .8); x.beginPath(); x.ellipse(p.x, p.y, R * .035, R * .06, 0, 0, TAU); x.fill();
+      }
+    }
+    x.globalAlpha = 1;
+  }
+  function drawSay() {   // its words type out, with a soft babble, then fade
+    if (T > b.sayUntil || !b.say) return;
+    const n = Math.min(b.say.length, Math.floor((T - b.sayAt) * 26));
+    if (n > b.sayN) { const ch = b.say[n - 1]; if (/\w/.test(ch) && n % 3 === 1) blip(rand(420, 640), rand(380, 700), .04, .008, 'triangle'); b.sayN = n; }
+    const a = Math.min(1, (T - b.sayAt) / .15, (b.sayUntil - T) / .4);
+    x.globalAlpha = clamp(a, 0, 1);
+    x.font = `300 ${Math.round(R * .46)}px ${font}`;
+    const full = b.say.toUpperCase(), fw = x.measureText(full).width;
+    x.fillStyle = 'rgba(255,255,255,.85)';
+    const tx = clamp(b.x, fw / 2 + R * .5, W - fw / 2 - R * .5) - fw / 2, ty = desk - b.y - b.h * b.s - R * .7 - (glass.lift > .1 ? R * .25 : 0) - (fly.perch ? R * .35 : 0);
+    x.fillText(full.slice(0, n), tx, ty + (1 - a) * R * .15);
+    x.globalAlpha = 1;
+  }
+
+  /* ---------- touch ---------- */
+  const local = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * D, y: (e.clientY - r.top) * D }; };
+  const onBody = p => { const cx = b.x, cy = desk - b.y - b.h / 2; return ((p.x - cx) / (b.w * .6)) ** 2 + ((p.y - cy) / (b.h * .62)) ** 2 < 1; };
+  const onBall = p => Math.hypot(p.x - ball.x, p.y - (desk - ball.y - br())) < br() * 1.7;
+  const onPlant = p => Math.abs(p.x - plantX()) < R * .7 && p.y > desk - R * (1.1 + .17 * B.leaves) && p.y < desk + R * .2;
+  const onGlass = p => glass.lift < .1 && Math.abs(p.x - glassX()) < R * .45 && p.y > desk - R * .85 && p.y < desk + R * .2;
+  function lookAt(p) { b.tlx = clamp((p.x - b.x) / (W * .25), -1, 1); b.tly = clamp((p.y - (desk - b.y - b.h * .6)) / (H * .3), -1, 1); b.lookAt = T + 1.6; }
+
+  cv.addEventListener('pointerdown', e => {
+    const p = local(e); lookAt(p); b.curious = T + 1.4; b.cx = p.x;
+    const target = onBall(p) ? 'ball' : onBody(p) ? 'body' : onPlant(p) ? 'plant' : onGlass(p) ? 'glass' : null;
+    wake();
+    if (target === 'body' || target === 'ball') { e.stopPropagation(); try { cv.setPointerCapture(e.pointerId); } catch {} }   // no page swipe from these
+    ptr = { id: e.pointerId, x0: p.x, y0: p.y, t0: T, target, mode: 'tap', path: 0, last: p, hist: [{ ...p, t: T }] };
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = local(e);
+    if (!ptr || e.pointerId !== ptr.id) { if (e.pointerType === 'mouse' && !b.sleep) { lookAt(p); b.curious = T + .6; b.cx = p.x; } return; }
+    lookAt(p); b.cx = p.x; b.curious = T + 1;
+    const prev = ptr.last; ptr.path += Math.hypot(p.x - prev.x, p.y - prev.y); ptr.last = p;
+    ptr.hist.push({ ...p, t: T }); if (ptr.hist.length > 10) ptr.hist.shift();
+    const far = Math.hypot(p.x - ptr.x0, p.y - ptr.y0);
+    if (ptr.target === 'body') {
+      if (ptr.mode === 'tap' && far > 12 * D) {
+        const dx = p.x - ptr.x0, dy = p.y - ptr.y0, fast = far / Math.max(.016, T - ptr.t0) > R * 6;
+        ptr.mode = dy < -Math.abs(dx) * .8 || fast || !onBody(p) ? 'grab' : 'pet';   // lifting it, or a quick pull, picks it up
+      }
+      if (ptr.mode === 'breathe' && far > R * .8) { endBreath(); ptr.mode = 'grab'; }
+      if (ptr.mode === 'pet') {
+        if (!onBody(p) && Math.hypot(p.x - b.x, p.y - (desk - b.h / 2)) > b.w * .75) ptr.mode = 'grab';
+        else {
+          b.petPath += Math.hypot(p.x - prev.x, p.y - prev.y); b.lv += (p.x - prev.x) / (R * 6);   // it leans into your hand
+          if (T < b.grumpy) { b.grumpy = 0; say('…ok, fine', 1.4); }
+          if (T > b.shy) happy(1);
+          b.walkTo = null; b.petTime += Math.min(.05, T - (ptr.moveT ?? T)); ptr.moveT = T;
+          if (b.petPath > R * 1.6) { b.petPath = 0; const h = head(); emit('heart', h.x, h.y, 1); B.bond++; blip(rand(170, 210), rand(150, 180), .18, .02, 'triangle'); }
+          if (b.petTime > 3.5 && T > b.shy) { b.shy = T + 3; b.petTime = 0; say(pick(['hehe… stop', 'ok ok!', 'you’re silly']), 1.6); }
+        }
+      }
+      if (ptr.mode === 'grab' && !b.held) { b.held = true; b.task = null; b.walkTo = null; b.breath = null; b.prep = null; b.sv -= 1.5; b.grabT = T; maybe(.5, pick(['whoa!', 'eep!', 'up?']), 1); }
+    } else if (ptr.target === 'ball' && far > 6 * D) ball.held = true;
+  });
+  function release(e) {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    const p = ptr; p.hist.push({ ...p.last, t: T });   // a finger held still before letting go throws nothing
+    const recent = p.hist.filter(s => T - s.t < .1);
+    let vx = 0, vy = 0;
+    if (recent.length >= 2) {
+      const h0 = recent[0], h1 = recent[recent.length - 1], dt = Math.max(.016, h1.t - h0.t);
+      vx = clamp((h1.x - h0.x) / dt, -R * 40, R * 40); vy = clamp(-(h1.y - h0.y) / dt, -R * 40, R * 40);
+    }
+    ptr = null; b.touched = T;
+    if (p.target === 'body') {
+      if (p.mode === 'grab') {
+        b.held = false; b.vx = vx; b.vy = vy; b.av = clamp(vx / (R * 3), -12, 12);
+        if (Math.hypot(vx, vy) > R * 12) { b.throws = b.throws.filter(t => T - t < 30); b.throws.push(T); say(pick(['wheee!', 'yaaay!', 'aaah!']), 1.2); }
+      } else if (p.mode === 'breathe') endBreath();
+      else if (p.mode === 'pet') { b.petTime = 0; if (B.bond % 5 === 0) save(); }
+      else if (T - lastTap < .35) {   // double tap: a flip
+        b.prep = null; b.crouch = 0; b.vx = 0; b.vy = R * 7.5; b.flip = true; b.ang = 0; b.av = TAU / (2 * 7.5 / 22) * (b.face || 1); joy(1.8); blip(400, 1000, .25, .035); emit('spark', b.x, desk - b.h, 6, 1.5); say(pick(['ta-da!', 'hup!']), 1.2); lastTap = -9;
+      } else {   // a boop
+        b.sv -= 2.6; b.lv += (p.x0 - b.x) / (R * 3); blip(rand(560, 700), rand(820, 980), .09, .035);
+        const r = Math.random();
+        if (T < b.grumpy) say('hmph.', 1);
+        else if (r < .35) { happy(1); maybe(.5, pick(['hehe', 'boop!', 'hi!']), 1); }
+        else if (r < .55) { b.wave = T + 1.6; maybe(.4, pick(['hello', 'hiya']), 1); }
+        else if (r < .7) hop(0, R * 3.2);
+        else if (r < .8 && B.bond > 20) { const h = head(); emit('heart', h.x, h.y, 2); happy(1.2); }
+        lastTap = T;
+      }
+    } else if (p.target === 'ball') {
+      if (ball.held) { ball.held = false; ball.vx = vx; ball.vy = vy; }
+      else { ball.vy = R * rand(5, 8); ball.vx = rand(-1, 1) * R * 3; }
+      ball.played = T; b.touched = T; maybe(.2, pick(['ball!', 'I got it!']), 1);
+    } else if (p.target === 'plant' && p.path < 12 * D) waterPlant();
+    else if (p.target === 'glass' && p.path < 12 * D) drink();
+    else if (p.target === null && p.path < 12 * D && T - p.t0 < .5 && !b.sleep) { b.walkTo = clamp(p.x, b.w / 2, W - b.w / 2); b.task = null; }
+  }
+  function endBreath() {
+    if (!b.breath) return;
+    const rounds = (T - b.breath.start) / 14; b.breath = null; b.touched = T;
+    if (rounds > .9) { happy(2.2); say(rounds > 2.5 ? 'better. thank you' : 'better?', 2); const h = head(); emit('heart', h.x, h.y, 3); B.bond += 2; save(); }
+    else say('', 0);
+  }
+  cv.addEventListener('pointerup', release);
+  cv.addEventListener('pointercancel', e => { if (ptr && ptr.target === 'ball') ball.held = false; if (ptr && ptr.target === 'body') { b.held = false; endBreath(); } release(e); });
+
+  return {
+    frame(t, dt) {
+      const r = cv.getBoundingClientRect(); if (!r.width) return;
+      const Wp = W; D = fit(cv); W = cv.width; H = cv.height;
+      if (Wp && W !== Wp && b.x !== null) { const k = W / Wp; b.x *= k; ball.x *= k; if (b.walkTo !== null) b.walkTo *= k; }
+      const R0 = R; R = Math.min(W * .088, H * .165); desk = H * .76; b.w = R * 2.3; b.h = R * 1.7;
+      if (Math.abs(R - R0) > R * .05) { b.y = b.vy = ball.y = ball.vy = 0; dt = 0; }   // resized (or the first frame): settle, don't fall
+      if (!shown) {   // a hello each time you come to it
+        shown = true; acc = css('--accent') || acc; font = css('--f-flip') || font; b.touched = T;
+        const prev = B.seen || 0, gone = Date.now() - prev; B.seen = Date.now(); save();
+        const hr = new Date().getHours();
+        if (gone < 600e3) { b.lookAt = T + 1.5; b.tlx = 0; b.tly = 0; b.blinkAt = T + .3; }   // back within minutes: just a look and a blink
+        else {
+        if (!reduce) { b.sleep = false; b.sleepy = false; b.wave = T + 2; hop(0, R * 3.6); }
+        say(prev && gone > 6 * 3600e3 ? 'missed you!' : hr < 11 && hr >= 5 ? 'morning!' : hr >= 23 || hr < 5 ? 'up late?' : pick(['hi!', 'oh, hello', 'hey you']), 1.8);
+        if (B.bond > 20 && gone > 3600e3) setTimeout(() => { const h = head(); emit('heart', h.x, h.y, 2); }, 600);
+        }
+      }
+      if (ball.held && ptr) { ball.x = ptr.last.x; ball.y = clamp(desk - ptr.last.y - br(), 0, desk - br() * 2); ball.vx = ball.vy = 0; }
+      if (b.held && ptr) {
+        const tx = ptr.last.x, ty = clamp(desk - ptr.last.y - b.h * .4, 0, desk - b.h);
+        const k = 1 - Math.exp(-dt * (T - (b.grabT || 0) < .12 ? 9 : 22)); b.vx = (tx - b.x) / Math.max(dt, .016) * .3; b.x += (tx - b.x) * k; b.y += (ty - b.y) * k; b.vy = 0;
+      }
+      update(dt);
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
+      x.translate(Math.sin(T * TAU / 600) * 6 * D, Math.sin(T * TAU / 840) * 3 * D);
+      const dimTo = b.sleep && T - b.sleptAt > 1200 ? .6 : 1;
+      if (cv.style.opacity !== String(dimTo)) cv.style.opacity = dimTo;
+      drawDesk(); drawPlant(); drawBall(); if (glass.lift <= .05) drawGlass(); drawBuddy(); if (glass.lift > .05) drawGlass(); drawFly(); drawFx(); drawSay();
+    },
+    away() { if (shown) { shown = false; B.seen = Date.now(); save(); } },
+    ...(location.search.includes('buddydebug') ? { debug: { b, ball, fly, F, glass, B, get T() { return T; }, set T(v) { T = v; }, get R() { return R; }, get desk() { return desk; }, get D() { return D; } } } : {}),
+  };
+})();
+if (buddy.debug) window.__buddy = buddy.debug;   // ?buddydebug: lets a test find it and nudge its state
+
 let t = 0, last = performance.now(), dim = 0;
 function frame(now) {
   if (resting) { last = now; media.frame(dim, true); return setTimeout(() => requestAnimationFrame(frame), 1000); }
@@ -3864,6 +4576,7 @@ function frame(now) {
   if (sky) sky.draw(scene, t, dim, fx);
   media.frame(dim, false);
   if (PAGES[pageIndex] === 'claude') drawCrab(t);
+  if (PAGES[pageIndex] === 'buddy') buddy.frame(t, dt); else buddy.away();
   fauna.frame(t, dt, PAGES[pageIndex], scene, night, 1 - dim, fx);
   requestAnimationFrame(frame);
 }
