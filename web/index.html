@@ -178,7 +178,7 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .sw[data-scene="orbit"] i{background:radial-gradient(circle at 50% 160%,#04070f 58%,#ffd9a0 60%,#4a8cff 62%,#0e1d55 66%,transparent 71%),#000}
 .sw[data-scene="off"] i{background:#000}
 .sw[data-scene="tide"] i{border-radius:0;background:linear-gradient(180deg,#1a1030 0 18%,#4a2050 18% 34%,#b04a68 34% 48%,#ff9a6a 48% 58%,#3a1c46 58% 70%,#ffcf8a 70% 74%,#241434 74% 100%)}
-.sw[data-scene="window"] i{border-radius:0;background:linear-gradient(90deg,#5a2e3a 0 18%,transparent 18% 82%,#5a2e3a 82%),linear-gradient(90deg,transparent 48%,#2a1a16 48% 52%,transparent 52%),repeating-linear-gradient(100deg,transparent 0 5px,#9fb4d040 5px 6px),linear-gradient(180deg,#0a0d1c 0 45%,#1a1f36 45% 60%,#f0b060 60% 63%,#141a2c 63% 85%,#3a2620 85%)}
+.sw[data-scene="window"] i{border-radius:0;background:linear-gradient(90deg,#4a4630 0 16%,transparent 16% 86%,#433c2c 86%),linear-gradient(-4deg,transparent 54%,#000 54% 56%,#6b5540 56% 66%,#000 66% 68%,transparent 68%),linear-gradient(3deg,transparent 28%,#000 28% 30%,#6b5540 30% 40%,#000 40% 42%,transparent 42%),linear-gradient(180deg,#1a1d1d 0 40%,#c25a1a 40% 44%,#111414 44% 80%,#2a2016 80%)}
 .sw[data-scene="grove"] i{border-radius:0;background:linear-gradient(90deg,transparent 0 30%,#06100e 30% 42%,transparent 42% 62%,#06100e 62% 80%,transparent 80%) 0 100%/100% 55% no-repeat,radial-gradient(circle at 30% 30%,#dcebc8 0 12%,transparent 13%),linear-gradient(180deg,#081022 0 50%,#163a3c 50% 75%,#0b1a18 75%)}
 .rowt{display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 0;border-top:1px solid var(--hair);font-size:13px;text-align:left}
 .switch{width:30px;height:18px;border-radius:9px;background:var(--faint);position:relative;transition:background .2s;flex:none}
@@ -522,7 +522,7 @@ body:has(.app.alerting) #fauna{opacity:.4}
    square, and the clock becomes a matrix of cells that dissolve and rebuild when a digit changes. */
 :root[data-retro]{--f-ui:"Pixelify Sans",monospace;--f-num:"Pixelify Sans",monospace;--f-flip:"Pixelify Sans",monospace;--f-px:"Silkscreen","Pixelify Sans",monospace;--px-on:var(--text);--px-off:transparent;--px-glow:none;--px-shadow:transparent}
 :root[data-scene="tide"]{--text:#fff1dc;--sub:#e3b9a0;--muted:#a77a86;--faint:#3d2436;--hair:#2c1a2a;--sel:#1e1220;--accent:#ff9f7c;--sand:#ffd38a;--teal:#7fd6c8;--px-on:#fff3df;--px-shadow:#d8576e}
-:root[data-scene="window"]{--text:#e2e9f6;--sub:#a3afc6;--muted:#6c7590;--faint:#262a3a;--hair:#1b1e2b;--sel:#12141d;--accent:#a9c1ff;--sand:#ffd6a0;--teal:#9fd0e8;--px-on:#e8eefa;--px-off:rgba(169,193,255,.04);--px-glow:0 0 calc(var(--c)*.5) rgba(150,180,255,.28)}
+:root[data-scene="window"]{--text:#e4e0d2;--sub:#a8a392;--muted:#6f6b60;--faint:#2b2925;--hair:#1e1c19;--sel:#141310;--accent:#e0a458;--sand:#e8c890;--teal:#a9b8a8;--px-on:#e8e3d0;--px-shadow:#000}
 :root[data-scene="grove"]{--text:#dcf5d6;--sub:#94bba0;--muted:#5f8571;--faint:#20362c;--hair:#16261f;--sel:#0e1a15;--accent:#c4f06a;--sand:#e8f07a;--teal:#7fe0c0;--px-on:#e6fbd9;--px-off:rgba(196,240,106,.05);--px-glow:0 0 calc(var(--c)*.5) rgba(196,240,106,.32)}
 :root[data-retro] *,:root[data-retro] *::before,:root[data-retro] *::after{border-radius:0!important}
 :root[data-retro] #sky,:root[data-retro] #fauna,:root[data-retro] #catLayer{image-rendering:pixelated;image-rendering:crisp-edges}
@@ -1473,86 +1473,141 @@ Object.assign(SCENES, {
     }
     gl_FragColor=vec4(rpost(col,uv,d,16.),1.);
   }`,
-  // Window: a rainy night seen from a dim room. Drops cling to the glass and now and then one runs down,
-  // carrying a little of the city in it; rain falls past lit windows outside; curtains tied back on both
-  // sides sway a touch, and a candle on the sill warms the frame.
+  // Window: a boarded-up window on a dead city, drawn like a comic in pixels: black ink outlines, flat
+  // washed-out tones and dithered shade. Rain falls on dark towers, one building burns on the skyline,
+  // walkers shamble along the street below, drops run down the cracked glass between the planks, torn
+  // curtains hang on both sides, and a candle on the sill keeps the room lit.
   window: RETRO_GLSL + `
   float R;
-  vec3 city(vec2 gg){
-    float y=gg.y/R;
-    vec3 c=mix(vec3(.15,.19,.32),vec3(.03,.04,.1),smoothstep(.15,.95,y));
+  float walker(vec2 l,float f){            // a shambling silhouette, facing +x, 6 wide and 12 tall
+    if(l.x<0.||l.x>5.||l.y<0.||l.y>11.)return 0.;
+    if(l.y>=9.&&l.x>=2.&&l.x<=3.)return 1.;                          // head, hung forward
+    if(l.y>=4.&&l.y<=8.&&l.x>=1.&&l.x<=2.+step(6.5,l.y))return 1.;   // a hunched body
+    if(l.y==7.&&l.x>=3.&&l.x<=5.-f)return 1.;                       // the arms, reaching
+    if(l.y==6.&&l.x>=3.&&l.x<=4.&&f>.5)return 1.;
+    if(l.y<4.){if(f<.5)return (l.x==1.||(l.x==3.&&l.y<2.)||(l.x==2.&&l.y>=2.))?1.:0.;
+      return (l.x==2.||(l.x==1.&&l.y>=1.))?1.:0.;}
+    return 0.;}
+  vec3 city(vec2 gg,float asp){
+    float y=gg.y/R,x=gg.x/R;
+    float fire=.8+.2*sin(u_t*2.3)*sin(u_t*3.7+1.);
+    vec2 fc=vec2(asp*.44,.8);
+    vec3 c=mix(vec3(.26,.28,.27),vec3(.08,.09,.1),smoothstep(.25,.95,y));
+    c+=vec3(.6,.27,.08)*exp(-length((vec2(x,y)-fc)*vec2(.7,1.2))*3.5)*fire*.8;
+    float cl=fbm(vec2(x*1.6+u_t*.008,y*4.));                          // low, heavy cloud in flat bands
+    float ct=step(.52,cl)+step(.62,cl);
+    c=mix(c,c*1.35+vec3(.02),ct*.35*smoothstep(.45,.75,y));
     for(int i=0;i<2;i++){float fi=float(i);
-      float w=13.-fi*4.;float bx=floor(gg.x/w+fi*7.3);float hh=.34+.32*hash(vec2(bx,fi))-fi*.12;
-      if(y<hh){c=fi<.5?vec3(.075,.085,.16):vec3(.035,.04,.085);
-        vec2 wc=floor(gg/vec2(3.,4.));vec2 wm=mod(gg,vec2(3.,4.));
-        float hw=hash(wc+fi*17.+floor(u_t/37.+hash(wc)*9.)*3.1);
-        if(wm.x<1.5&&wm.y>.5&&wm.y<2.5&&hw>.72-fi*.1&&y<hh-2./R)
-          c=mix(vec3(1.,.72,.38),vec3(.62,.85,1.),step(.9,hash(wc+5.)))*(.75-fi*.25);}}
-    float cx=floor(gg.x+gg.y*.3);float hc=hash(vec2(cx,4.));
-    if(hc>.86){float seg=fract(gg.y/11.+u_t*(1.2+hc*1.4)+hc*7.);if(seg<.3)c=mix(c,vec3(.6,.7,.88),.45);}
+      float w=14.-fi*5.;float bx=floor(gg.x/w+fi*5.1);float hb=hash(vec2(bx,fi+2.));
+      float hh=.36+.3*hb-fi*.1;
+      hh-=step(.6,hb)*step(fract(gg.x/w),.5)*.04*(1.+fi);             // broken tops
+      hh-=floor(fract(gg.x/w*3.+hb)*2.)*.015*step(.75,hb);
+      if(y<hh){c=fi<.5?vec3(.1,.11,.11):vec3(.045,.05,.05);
+        if(y>hh-1./R)c=fi<.5?vec3(.03):vec3(.0);                      // ink on the roofline
+        c+=vec3(.5,.22,.06)*exp(-abs(x-fc.x)*3.)*fire*(.18-fi*.08);
+        vec2 wc=floor(gg/vec2(3.,4.)),wm=mod(gg,vec2(3.,4.));
+        float hw=hash(wc+fi*13.);
+        if(wm.x<1.5&&wm.y>.5&&wm.y<2.5&&y<hh-2./R){
+          if(hw>.985-fi*.01)c=vec3(.9,.7,.4)*(.6+.4*step(.3,sin(u_t*(1.+hw*4.)+hw*40.)));   // a rare light, unsteady
+          else if(hw<.3)c*=.55;}}}
+    if(abs(x-fc.x)<.045&&y<fc.y-.01){c=vec3(.07,.075,.075);if(abs(abs(x-fc.x)-.045)<1./R)c=vec3(.0);   // the tower that burns
+      vec2 wm=mod(gg,vec2(3.,4.));if(wm.x<1.5&&wm.y>.5&&wm.y<2.5)c=mix(c,vec3(.9,.4,.1),step(fc.y-.12,y)*step(.4,hash(floor(gg/vec2(3.,4.))))*fire*.8);}
+    if(abs(x-fc.x)<.05&&y>fc.y-.012&&y<fc.y+.03+.06*noise(vec2(gg.x*.4,u_t*1.5))*fire){   // its fire
+      float n=noise(vec2(gg.x*.5,gg.y*.5-u_t*4.));
+      c=mix(vec3(.85,.35,.08),vec3(1.,.8,.35),step(.6,n));}
+    float smk=fbm(vec2(x*3.-u_t*.03,y*2.-u_t*.05));                   // its smoke drifts up and off
+    c=mix(c,vec3(.16,.15,.14),smoothstep(.45,.7,smk)*smoothstep(fc.y,fc.y+.06,y)*exp(-abs(x-fc.x-(y-fc.y)*1.2)*6.)*.9);
+    if(y<.24){c=mix(vec3(.2,.2,.19),vec3(.1,.1,.1),step(.2,y))+vec3(.5,.22,.06)*exp(-abs(x-fc.x)*5.)*.3*fire*step(.5,hash(vec2(gg.y,floor(u_t*3.))));
+      if(y>.24-1./R)c=vec3(.02);
+      if(mod(gg.x+floor(u_t*0.),23.)<5.&&y<.2&&y>.195)c=vec3(.22,.22,.2);}
+    vec2 cr=gg-vec2(floor(asp*.3*R),floor(.18*R));                    // a dead car
+    if(cr.y>=0.&&cr.y<5.&&cr.x>=0.&&cr.x<16.&&!(cr.y>=3.&&(cr.x<4.||cr.x>11.))){c=vec3(.05,.055,.06);
+      if(cr.y==3.&&cr.x>=5.&&cr.x<=10.&&mod(cr.x,3.)>0.)c=vec3(.12,.13,.13);}
+    for(int i=0;i<6;i++){float fi=float(i);
+      float dir=mod(fi,2.)<.5?1.:-1.;float sp=.8+.5*hash(vec2(fi,7.));
+      float W=asp*R+40.;float px=mod(u_t*sp*dir+fi*W*.29,W)-20.;
+      float py=floor(.165*R)-mod(fi,3.);
+      float f=step(.5,fract(u_t*sp*.35+fi*.37));
+      vec2 l=vec2(gg.x-floor(px),gg.y-py-f*0.);if(dir<0.)l.x=5.-l.x;
+      if(walker(l,f)>.5)c=vec3(.015);}
+    float cx=floor(gg.x+gg.y*.35);float hc=hash(vec2(cx,4.));
+    if(hc>.82){float seg=fract(gg.y/10.+u_t*(1.6+hc*1.4)+hc*7.);if(seg<.3)c=mix(c,vec3(.55,.6,.6),.35);}
     return c;}
+  float plank(vec2 g,vec2 a,float slope,float x0,float x1,out float u,out float v){
+    if(g.x<x0||g.x>x1)return 0.;v=g.y-(a.y+(g.x-a.x)*slope);u=g.x-x0;return step(abs(v),3.5);}
   void main(){
     vec2 g=floor(gl_FragCoord.xy);R=u_res.y;vec2 uv=(g+.5)/u_res;float asp=u_res.x/u_res.y;vec2 p=vec2(uv.x*asp,uv.y);
-    float d=bayer(g);
-    vec2 cp=vec2(floor(asp*.6*R),floor(.14*R));          // the candle, on the sill
-    float fl=.85+.1*sin(u_t*7.)+.05*sin(u_t*17.3);
-    float glow=exp(-length(g-cp-vec2(0.,8.))/R*4.)*fl;
+    float d=bayer(g);vec3 ink=vec3(.015,.012,.012);
+    vec2 cp=vec2(floor(asp*.62*R),floor(.14*R));
+    float fl=.82+.12*sin(u_t*6.)+.06*sin(u_t*15.7);
+    float glow=exp(-length(g-cp-vec2(0.,8.))/R*4.5)*fl;
     vec3 warm=vec3(1.,.6,.3);
-    vec3 col=vec3(.045,.035,.05)+warm*glow*.22;                // the wall
-    float wx0=.05*asp,wx1=.95*asp,wy0=.14,wy1=.92,fr=3./R;
-    bool inWin=p.x>wx0&&p.x<wx1&&p.y>wy0&&p.y<wy1;
-    if(inWin){
-      bool frame=p.x<wx0+fr||p.x>wx1-fr||p.y>wy1-fr||p.y<wy0+fr||abs(p.x-asp*.5)<fr*.6||abs(p.y-.6)<fr*.6;
-      if(frame){col=vec3(.14,.09,.08)+warm*glow*.45;}
+    vec3 col=vec3(.06,.055,.05)+warm*glow*.2;
+    if(hash(floor(g/vec2(7.,5.)))>.8)col*=.75;                       // stained plaster
+    float wx0=.07*asp,wx1=.93*asp,wy0=.14,wy1=.9,fr=3./R;
+    if(p.x>wx0&&p.x<wx1&&p.y>wy0&&p.y<wy1){
+      bool frame=p.x<wx0+fr||p.x>wx1-fr||p.y>wy1-fr||p.y<wy0+fr||abs(p.x-asp*.5)<fr*.6||abs(p.y-.58)<fr*.6;
+      bool edge=abs(p.x-wx0)<1./R||abs(p.x-wx1)<1./R||abs(p.y-wy1)<1./R||abs(p.y-wy0)<1./R;
+      if(frame)col=edge?ink:vec3(.2,.15,.11)*(.8+.2*hash(vec2(g.y,3.)))+warm*glow*.4;
       else{
-        col=city(g);
-        col=mix(col,vec3(.22,.26,.36),smoothstep(.45,.14,p.y)*.35);       // fog on the low glass
-        vec2 sc=floor(g/5.);float hs=hash(sc);vec2 dp=sc*5.+floor(vec2(hash(sc+1.3),hash(sc+2.7))*4.);
-        if(hs>.8&&g==dp)col=city(g+vec2(0.,6.))*1.5+.08;
-        if(hs>.8&&g==dp-vec2(0.,1.))col*=.6;
-        float cx=floor(g.x/12.);float hc=hash(vec2(cx,9.));
-        float dx=cx*12.+floor(hc*8.)+1.;
-        float sp=.05+.06*hc;float ph=u_t*sp+hc*5.;
-        float slide=fract(ph);float dy=floor((wy1-(wy1-wy0)*pow(slide,1.6))*R)-2.;   // it creeps, then runs
-        if(hc>.35){
-          vec2 l=g-vec2(dx,dy);
-          if(l.x>=0.&&l.x<=2.&&l.y>=0.&&l.y<=3.&&!(l.y==3.&&l.x!=1.)){
-            col=city(vec2(dx,dy)-l*3.+vec2(0.,14.))*1.6+.06;
-            if(l.x==0.&&l.y==2.)col=vec3(.85,.9,1.);
-            if(l.x==1.&&l.y==3.)col=vec3(.7,.78,.92);
-            if(l.y==0.)col*=.7;}
-          if(l.x==1.&&l.y>3.&&l.y<40.*slide&&mod(l.y,4.)<1.&&hash(vec2(cx,l.y+floor(ph)*3.))>.35)col=col*1.3+.07;}
+        col=city(g,asp);
+        col=mix(col,vec3(.2,.21,.2),smoothstep(.4,.14,p.y)*.3);
+        vec2 cc=vec2(floor(asp*.66*R),floor(.76*R));vec2 q=g-cc;float r=length(q);   // a crack, starred out from a hit
+        float a=atan(q.y,q.x);float k=floor((a+3.1416)/6.2832*9.);float ak=(k+.5+.35*(hash(vec2(k,1.))-.5))/9.*6.2832-3.1416;
+        float off=abs(sin(a-ak))*r;float jag=floor(hash(vec2(k,floor(r/3.)))*2.)*.8;
+        if(off<.75+jag*.3&&r<6.+16.*hash(vec2(k,2.)))col=mix(col,vec3(.75,.78,.76),.55);
+        if(abs(r-4.)<.6&&hash(vec2(floor(a*4.),5.))>.4)col=mix(col,vec3(.75,.78,.76),.4);
+        float rx=floor(g.x/12.);float hr=hash(vec2(rx,9.));float dx=rx*12.+floor(hr*8.)+1.;
+        float slide=fract(u_t*(.05+.06*hr)+hr*5.);float dy=floor((wy1-(wy1-wy0)*pow(slide,1.6))*R)-2.;
+        if(hr>.4){vec2 l=g-vec2(dx,dy);
+          if(l.x>=0.&&l.x<=2.&&l.y>=0.&&l.y<=3.&&!(l.y==3.&&l.x!=1.)){col=city(vec2(dx,dy)-l*3.+vec2(0.,14.),asp)*1.5+.06;
+            if(l.x==0.&&l.y==2.)col=vec3(.85,.88,.85);if(l.y==0.)col*=.6;}
+          if(l.x==1.&&l.y>3.&&l.y<40.*slide&&mod(l.y,4.)<1.&&hash(vec2(rx,l.y+floor(u_t*.1)))>.35)col=col*1.3+.06;}
       }
+      vec2 w0=vec2(wx0,wy0)*R,w1=vec2(wx1,wy1)*R;float u,v;            // the boards, nailed across
+      for(int i=0;i<3;i++){float fi=float(i);
+        vec2 a=i==0?vec2(w0.x,.66*R):i==1?vec2(w0.x,.4*R):vec2(asp*.5*R,.86*R);
+        float sl=i==0?.05:i==1?-.035:-.55;
+        float xa=i==2?asp*.5*R+1.:w0.x-3.,xb=i==2?asp*.5*R+22.:w1.x+3.;
+        if(plank(g,a,sl,xa,xb,u,v)>.5){
+          float tone=.85+.15*hash(vec2(floor(u/9.),fi))-.12*step(.6,hash(vec2(floor(u/2.),floor(v)+fi*9.)));
+          col=vec3(.42,.33,.23)*tone+warm*glow*.5;
+          if(abs(v)>2.6)col=ink;
+          if(abs(v)<.6&&(u<4.||abs(u-(xb-xa)+4.)<1.)&&mod(u,2.)<1.)col=vec3(.6,.58,.55);   // nails at the ends
+        }}
     }
-    if(p.y<wy0&&p.y>wy0-.035&&p.x>.03*asp&&p.x<.97*asp){       // the sill
-      col=(p.y>wy0-1.5/R?vec3(.26,.17,.13):vec3(.16,.1,.08))+warm*glow*.5;}
+    if(p.y<wy0&&p.y>wy0-.035&&p.x>.05*asp&&p.x<.95*asp){
+      col=(p.y>wy0-1.5/R?vec3(.25,.19,.14):vec3(.15,.11,.08))+warm*glow*.5;
+      if(abs(p.y-wy0+.035)<1./R||abs(p.y-wy0)<.6/R)col=ink;}
     vec2 cl=g-cp;
-    if(abs(cl.x)<=1.&&cl.y>=0.&&cl.y<7.)col=vec3(.9,.84,.72)*(cl.x>0.?.75:1.)*(.8+glow*.3);
-    if(cl.x==0.&&cl.y>=8.&&cl.y<=9.+step(.0,sin(u_t*5.3)))col=cl.y>8.5?vec3(1.,.85,.4):vec3(1.,.55,.2);
-    if(cl.x==0.&&cl.y==7.)col=vec3(.2,.15,.1);
-    vec2 pl=g-vec2(floor(asp*.3*R),floor(.14*R));               // a little plant beside it
-    if(pl.y>=0.&&pl.y<4.&&abs(pl.x)<=2.+step(3.,pl.y))col=vec3(.5,.26,.18)*(pl.x>0.?.75:1.)+warm*glow*.2;
-    if(pl.y>=4.&&pl.y<13.){float sw=floor(sin(u_t*.6+pl.y*.4)*.8+.5);vec2 lq=vec2(pl.x-sw*step(8.,pl.y),pl.y-4.);
-      float leaf=step(hash(floor(lq*vec2(1.,1.))+3.),.55)*step(abs(lq.x),4.5-abs(lq.y-4.)*.55);
-      if(leaf>.5)col=mix(vec3(.16,.32,.2),vec3(.3,.5,.3),step(0.,lq.x))+warm*glow*.15;}
-    for(int s=0;s<2;s++){                                         // the curtains, tied back
+    if(abs(cl.x)<=1.&&cl.y>=0.&&cl.y<5.)col=vec3(.82,.78,.66)*(cl.x>0.?.7:1.)*(.8+glow*.3);
+    if(abs(cl.x)==2.&&cl.y>=0.&&cl.y<5.)col=ink;
+    if(cl.y>=-1.&&cl.y<1.&&abs(cl.x)<=3.)col=cl.y<0.?ink:vec3(.3,.3,.32);
+    if(cl.x==0.&&cl.y>=6.&&cl.y<=7.+step(0.,sin(u_t*5.3)))col=cl.y>6.5?vec3(1.,.85,.45):vec3(1.,.5,.2);
+    for(int s=0;s<2;s++){                                            // torn curtains, hanging loose
       float fs=float(s);float x=fs<.5?p.x:asp-p.x;
-      float tie=exp(-pow((p.y-.4)/.11,2.));
-      float sway=.008*sin(u_t*.35+fs*2.+p.y*3.)*(1.-tie);
-      float w=asp*(.125-.06*tie)+sway+(p.y<.4?.03*(.4-p.y)/.4:0.);
-      if(x<w&&p.y<.95){
-        float u=x/w;
-        float f=sin(u*(13.+fs)+p.y*1.2+sin(u_t*.3+fs)*.4)*.5+.5;
-        f=min(floor(f*4.),3.)/3.;
-        vec3 cc=mix(vec3(.2,.1,.15),vec3(.46,.26,.31),f);
-        cc*=mix(1.,.55,smoothstep(.75,1.,u));
-        cc+=warm*glow*.35*f;
-        if(abs(p.y-.4)<1.2/R&&u<.92)cc=vec3(.78,.62,.36);
+      float sway=.006*sin(u_t*.3+fs*2.+p.y*2.5);
+      float w=asp*(fs<.5?.13:.1)+sway;
+      float col3=floor(g.x/3.);
+      float hem=(fs<.5?.02:.22)+.07*hash(vec2(col3,fs))+.03*sin(x*R*.3);
+      if(x<w&&p.y<.95&&p.y>hem){
+        float uu=x/w;
+        float fo=sin(uu*(11.+fs*2.)+p.y*.8+sin(u_t*.25+fs)*.4);
+        float t=min(floor((fo*.5+.5)*3.),2.)/2.;
+        vec3 base=fs<.5?vec3(.38,.36,.24):vec3(.34,.3,.22);
+        vec3 cc=mix(base*.45,base,t)*(1.-.35*step(.7,fbm(vec2(x*7.,p.y*5.)+fs*9.)));   // faded, stained
+        cc+=warm*glow*.3*t;
+        if(abs(fo)<.12)cc=mix(cc,ink,.7);                              // ink on every fold
+        if(uu>.94||p.y<hem+1./R)cc=ink;
+        vec2 ho=vec2(x*R,p.y*R)-vec2(w*R*.45,.55*R+fs*10.);              // a hole torn through
+        float hd=length(ho*vec2(1.,.7))+2.*noise(ho*.5);
+        if(hd<4.5)cc=hd>3.5?ink:city(g,asp)*.8;
         col=cc;}}
-    if(p.y>.935&&p.y<.935+2./R)col=vec3(.2,.13,.1)+.05;           // the rod
-    if(p.y>.92&&p.y<.955&&mod(g.x,9.)<2.&&(p.x<asp*.17||p.x>asp*.83))col=vec3(.42,.32,.2);
-    col*=mix(.9,.22,u_dim);                                       // the room is its own vignette
-    gl_FragColor=vec4(floor(col*24.+d)/24.,1.);
+    if(p.y>.93&&p.y<.93+2./R)col=vec3(.18,.14,.11);
+    if(abs(p.y-.93)<.5/R||abs(p.y-.93-2./R)<.5/R)col=ink;
+    float lum=dot(col,vec3(.3,.55,.15));col=mix(vec3(lum),col,.72);     // drained, like the panels of a horror comic
+    col*=mix(.9,.22,u_dim);
+    gl_FragColor=vec4(floor(col*20.+d)/20.,1.);
   }`,
 });
 const sky = (() => {
