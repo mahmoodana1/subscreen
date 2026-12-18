@@ -177,6 +177,9 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .sw[data-scene="lumiere"] i{background:radial-gradient(circle at 30% 30%,#fff8 0 3%,transparent 4%),radial-gradient(circle at 70% 55%,#fff6 0 2%,transparent 3%),linear-gradient(90deg,transparent 60%,#0b0a10 60% 66%,transparent 66%),linear-gradient(180deg,#07080f,#20202f 55%,#6a4a36 78%,#5d6070 80%)}
 .sw[data-scene="orbit"] i{background:radial-gradient(circle at 50% 160%,#04070f 58%,#ffd9a0 60%,#4a8cff 62%,#0e1d55 66%,transparent 71%),#000}
 .sw[data-scene="off"] i{background:#000}
+.sw[data-scene="tide"] i{border-radius:0;background:linear-gradient(180deg,#1a1030 0 18%,#4a2050 18% 34%,#b04a68 34% 48%,#ff9a6a 48% 58%,#3a1c46 58% 70%,#ffcf8a 70% 74%,#241434 74% 100%)}
+.sw[data-scene="grove"] i{border-radius:0;background:linear-gradient(90deg,transparent 0 30%,#06100e 30% 42%,transparent 42% 62%,#06100e 62% 80%,transparent 80%) 0 100%/100% 55% no-repeat,radial-gradient(circle at 30% 30%,#dcebc8 0 12%,transparent 13%),linear-gradient(180deg,#081022 0 50%,#163a3c 50% 75%,#0b1a18 75%)}
+.sw[data-scene="phosphor"] i{border-radius:0;background:repeating-linear-gradient(0deg,#000 0 2px,transparent 2px 4px),linear-gradient(180deg,#000 0 30%,#ffb648 30% 33%,#000 33% 50%,#c77d2a 50% 52%,#000 52% 66%,#8c5a1f 66% 68%,#000 68%)}
 .rowt{display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 0;border-top:1px solid var(--hair);font-size:13px;text-align:left}
 .switch{width:30px;height:18px;border-radius:9px;background:var(--faint);position:relative;transition:background .2s;flex:none}
 .switch::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--sub);transition:transform .2s,background .2s}
@@ -513,6 +516,63 @@ body:has(.app.alerting) #fauna{opacity:.4}
 @keyframes ring{0%{transform:scale(.4);opacity:0}15%{opacity:.7}100%{transform:scale(2.6);opacity:0}}
 @keyframes fade{from{opacity:0}}
 
+/* ---------- retro: three pixel-art ambients that restyle the whole page ----------
+   Picking Tide, Grove or Phosphor sets data-retro on the root: the sky renders at 128 rows and is scaled
+   up with hard edges, the cat is drawn at the same grid, every word switches to a pixel face, corners go
+   square, and the clock becomes a matrix of cells that dissolve and rebuild when a digit changes. */
+:root[data-retro]{--f-ui:"Pixelify Sans",monospace;--f-num:"Pixelify Sans",monospace;--f-flip:"Pixelify Sans",monospace;--f-px:"Silkscreen","Pixelify Sans",monospace;--px-on:var(--text);--px-off:transparent;--px-glow:none;--px-shadow:transparent}
+:root[data-scene="tide"]{--text:#fff1dc;--sub:#e3b9a0;--muted:#a77a86;--faint:#3d2436;--hair:#2c1a2a;--sel:#1e1220;--accent:#ff9f7c;--sand:#ffd38a;--teal:#7fd6c8;--px-on:#fff3df;--px-shadow:#d8576e}
+:root[data-scene="grove"]{--text:#dcf5d6;--sub:#94bba0;--muted:#5f8571;--faint:#20362c;--hair:#16261f;--sel:#0e1a15;--accent:#c4f06a;--sand:#e8f07a;--teal:#7fe0c0;--px-on:#e6fbd9;--px-off:rgba(196,240,106,.05);--px-glow:0 0 calc(var(--c)*.5) rgba(196,240,106,.32)}
+:root[data-scene="phosphor"]{--text:#ffb648;--sub:#d18a32;--muted:#8c5a1f;--faint:#3a250c;--hair:#2a1a08;--sel:#1c1206;--accent:#ffd27a;--sand:#ffc860;--teal:#ffd27a;--green:#ffd27a;--rose:#ffb648;--warm:#ffb648;--blue:#ffd27a;--purple:#ffd27a;--px-on:#ffc25c;--px-off:rgba(255,182,72,.035);--px-glow:0 0 calc(var(--c)*.7) rgba(255,160,40,.55)}
+:root[data-retro] *,:root[data-retro] *::before,:root[data-retro] *::after{border-radius:0!important}
+:root[data-retro] #sky,:root[data-retro] #fauna,:root[data-retro] #catLayer{image-rendering:pixelated;image-rendering:crisp-edges}
+:root[data-retro] body{letter-spacing:.02em;-webkit-font-smoothing:none}
+:root[data-retro] .sec-h,:root[data-retro] .g .k,:root[data-retro] .menu h3,:root[data-retro] .when{font-family:var(--f-px);font-weight:400}
+:root[data-retro] .sec-h,:root[data-retro] .menu h3{font-size:8px;letter-spacing:.12em}
+:root[data-retro] .g .k{font-size:8px;letter-spacing:.1em}
+:root[data-retro] .g .v{font-size:13.5px}
+:root[data-retro] .g.prayer .v{font-size:16px}
+:root[data-retro] .when{font-size:clamp(12px,1.6vw,18px);letter-spacing:.06em;text-shadow:.12em .12em 0 rgba(0,0,0,.55)}
+:root[data-retro] .line,:root[data-retro] .line i{height:3px}
+:root[data-retro] .dock button::after{height:2px}
+:root[data-retro] .menu,:root[data-retro] .toast{box-shadow:inset 0 0 0 2px var(--faint),4px 4px 0 rgba(0,0,0,.6)}
+:root[data-retro] .btn{box-shadow:3px 3px 0 rgba(0,0,0,.5)}
+:root[data-retro] .when{color:var(--text)}
+:root[data-retro] .heat .l1{background:color-mix(in srgb,var(--accent) 30%,#000)}:root[data-retro] .heat .l2{background:color-mix(in srgb,var(--accent) 52%,#000)}:root[data-retro] .heat .l3{background:color-mix(in srgb,var(--accent) 76%,#000)}:root[data-retro] .heat .l4{background:var(--accent)}
+:root[data-scene="phosphor"] #catLayer,:root[data-scene="phosphor"] #fauna{filter:sepia(1) saturate(3.5) hue-rotate(-12deg) brightness(.95)}
+:root[data-retro] .rest-clock{font-family:var(--f-px);color:#2a2a2a}
+/* Phosphor is an amber monitor: every glyph glows, and fine scanlines with a slow rolling band sit over all of it */
+:root[data-scene="phosphor"] .app,:root[data-scene="phosphor"] .menu,:root[data-scene="phosphor"] .toast,:root[data-scene="phosphor"] .notes{--f-ui:"VT323",monospace;--f-num:"VT323",monospace;text-shadow:0 0 5px rgba(255,150,30,.45)}
+:root[data-scene="phosphor"] .g .v{font-size:16px}
+:root[data-scene="phosphor"] .g.prayer .v{font-size:19px}
+:root[data-scene="phosphor"] .dock{font-size:15px}
+:root[data-scene="phosphor"] .menu .rowt{font-size:16px}
+:root[data-scene="phosphor"] .menu{background:rgba(10,6,2,.95)}
+.crt{position:fixed;inset:0;z-index:4;pointer-events:none;display:none}
+:root[data-scene="phosphor"] .crt{display:block;overflow:hidden;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px),radial-gradient(ellipse 80% 75% at 50% 50%,transparent 55%,rgba(0,0,0,.55) 100%)}
+:root[data-scene="phosphor"] .crt::before{content:"";position:absolute;left:0;right:0;top:0;height:38vh;background:linear-gradient(180deg,transparent,rgba(255,170,60,.045) 50%,transparent);will-change:transform;animation:crtRoll 11s linear infinite}
+@keyframes crtRoll{from{transform:translateY(-40vh)}to{transform:translateY(100vh)}}
+
+/* the pixel clock: 5×7 cells a digit; a changed digit's cells go out and come in on a sweep, right-hand digit first */
+.pxclock{display:none}
+:root[data-retro] .flipclock > .roll,:root[data-retro] .flipclock > .sep{display:none}
+:root[data-retro] .flipclock{text-shadow:none}
+:root[data-retro] .pxclock{--c:min(calc(var(--ch)*.115),3.7cqw);display:flex;align-items:center;gap:var(--c)}
+.pxd{display:grid;grid-template-columns:repeat(5,var(--c));grid-template-rows:repeat(7,var(--c))}
+.pxcol{display:grid;grid-template-rows:repeat(7,var(--c));width:var(--c)}
+.pxd i,.pxcol i{display:block;font-style:normal;position:relative}
+.pxd i::before,.pxcol i::before{content:"";position:absolute;inset:6%;background:var(--px-off)}
+.pxd i::after,.pxcol i::after{content:"";position:absolute;inset:6%;background:var(--px-on);box-shadow:var(--px-glow),calc(var(--c)*.16) calc(var(--c)*.16) 0 var(--px-shadow);opacity:0;transform:scale(.2);transition:opacity .28s var(--d,0s),transform .5s var(--d,0s) cubic-bezier(.2,1.4,.4,1)}
+.pxd i.on::after,.pxcol i.on::after{opacity:1;transform:none}
+/* going out, a cell drops a little as it fades, like a pixel falling off the board */
+.pxd i.off::after{transform:translateY(calc(var(--c)*.6)) scale(.5);transition:opacity .32s var(--d,0s),transform .32s var(--d,0s) ease-in}
+/* a slow highlight walks across the lit cells, so the board breathes */
+.pxd i.on::after{animation:pxShine 9s calc(var(--k)*.06s) ease-in-out infinite}
+@keyframes pxShine{0%,84%,100%{opacity:1}92%{opacity:.6}}
+.pxcol i.on::after{animation:pxBlink 4s ease-in-out infinite}
+@keyframes pxBlink{50%{opacity:.3}}
+:root[data-scene="tide"] .pxclock{filter:drop-shadow(0 0 calc(var(--c)*.9) rgba(30,6,30,.35))}
+
 @media (max-aspect-ratio:1/1){
   .mode{display:none}
   .home,.cols,.claude{grid-template-columns:minmax(0,1fr)}
@@ -536,6 +596,7 @@ body:has(.app.alerting) #fauna{opacity:.4}
 <div id="media" aria-hidden="true"><video muted loop playsinline hidden></video><img alt="" hidden></div>
 <canvas id="fauna" aria-hidden="true"></canvas>
 <canvas id="catLayer" aria-hidden="true"></canvas>
+<div class="crt" aria-hidden="true"></div>
 
 <div class="app" id="app" data-page="home">
   <header class="top">
@@ -555,7 +616,7 @@ body:has(.app.alerting) #fauna{opacity:.4}
       <section class="page on" id="p-home" aria-label="Home"><div class="fit">
         <div class="home">
           <div class="clockblock" id="drift"><div class="stack">
-            <div class="flipclock" id="clock" role="timer" aria-label="Time"><div class="roll" id="fH"><span class="dg"><i></i><i></i></span><span class="dg"><i></i><i></i></span></div><span class="sep" aria-hidden="true"></span><div class="roll" id="fM"><span class="dg"><i></i><i></i></span><span class="dg"><i></i><i></i></span></div></div>
+            <div class="flipclock" id="clock" role="timer" aria-label="Time"><div class="roll" id="fH"><span class="dg"><i></i><i></i></span><span class="dg"><i></i><i></i></span></div><span class="sep" aria-hidden="true"></span><div class="roll" id="fM"><span class="dg"><i></i><i></i></span><span class="dg"><i></i><i></i></span></div><div class="pxclock" id="pxclock" aria-hidden="true"></div></div>
             <div class="when"><span id="dateG"></span><span class="wp" id="whenP"><b id="wPn"></b><span id="wPt"></span><span class="cd" id="wPc"></span></span></div>
             <div class="pill" id="pill"><span><i></i><b id="pillW"></b><span id="pillT"></span></span></div>
             <div class="nudge" id="nudge" role="alertdialog" aria-labelledby="nudgeT" hidden>
@@ -694,6 +755,12 @@ body:has(.app.alerting) #fauna{opacity:.4}
       <button class="sw" type="button" data-scene="lumiere"><i></i>Lumière</button>
       <button class="sw" type="button" data-scene="orbit"><i></i>Orbit</button>
       <button class="sw" type="button" data-scene="off"><i></i>Off</button>
+    </div>
+    <h3>Retro</h3>
+    <div class="swatches">
+      <button class="sw" type="button" data-scene="tide"><i></i>Tide</button>
+      <button class="sw" type="button" data-scene="grove"><i></i>Grove</button>
+      <button class="sw" type="button" data-scene="phosphor"><i></i>Phosphor</button>
     </div>
     <button class="rowt" type="button" id="animalsBtn" aria-pressed="true">Animals<span class="switch"></span></button>
     <button class="rowt" type="button" id="nightBtn" aria-pressed="false">Night mode<span class="switch"></span></button>
@@ -1307,6 +1374,149 @@ const SCENES = {
     gl_FragColor=vec4(post(col,uv),1.);
   }`,
 };
+/* ---- retro ambients: drawn on a PX_ROWS-tall canvas, one fragment per pixel, then scaled up with hard
+   edges. Colours come from a few hand-picked ramps, stepped into bands with a 4×4 Bayer dither. ---- */
+const PX_ROWS = 128;
+const RETRO_GLSL = `
+float b2(vec2 a){a=mod(floor(a),2.);return mod(2.*a.x+3.*a.y,4.);}
+float bayer(vec2 g){return (4.*b2(g)+b2(floor(g*.5))+.5)/16.;}
+vec3 rpost(vec3 col,vec2 uv,float d,float lv){
+  float vg=smoothstep(1.35,.45,length((uv-.5)*vec2(1.05,1.25)));
+  col*=mix(.45,1.,floor(vg*5.+d)/5.);
+  col*=mix(.85,.2,u_dim);
+  return floor(col*lv+d)/lv;
+}
+`;
+Object.assign(SCENES, {
+  // Tide: a 16-bit bay at dusk. The sky falls in dithered bands to a striped sun, clouds drift with lit
+  // undersides, a sailboat crosses the horizon, gulls flap past, and the water shimmers in colour-cycled steps.
+  tide: RETRO_GLSL + `
+  vec3 sky(float v){vec3 c=vec3(1.,.84,.6);
+    c=mix(c,vec3(1.,.58,.44),smoothstep(.0,.16,v));c=mix(c,vec3(.8,.33,.5),smoothstep(.14,.38,v));
+    c=mix(c,vec3(.36,.17,.42),smoothstep(.36,.68,v));c=mix(c,vec3(.09,.06,.21),smoothstep(.64,1.,v));return c;}
+  float cloud(vec2 p,float i){vec2 q=vec2(p.x*1.4+u_t*(.006+.004*i)+i*9.3,p.y*6.);
+    float band=smoothstep(.09,.0,abs(p.y-(.62+.14*i)));return step(.5,fbm(q*vec2(1.6,1.))*1.15*band+.12*band);}
+  float bird(vec2 l,float f){if(l.x<0.||l.x>4.||l.y<0.||l.y>2.)return 0.;float dx=abs(l.x-2.);
+    float yy=f<.5?dx:(dx>1.5?0.:dx);return step(abs(l.y-yy),.1);}
+  float boat(vec2 l){
+    if(l.y==0.&&l.x>=1.&&l.x<=8.)return 1.;if(l.y==1.&&l.x>=0.&&l.x<=9.)return 1.;
+    if(l.x==4.&&l.y>=2.&&l.y<=9.)return 1.;
+    if(l.x>=5.&&l.y>=3.&&l.y<=9.&&(l.x-5.)<=(9.-l.y)*.62)return 2.;
+    if(l.x<=3.&&l.x>=1.&&l.y>=3.&&l.y<=7.&&(3.-l.x)<=(7.-l.y)*.55)return 2.;return 0.;}
+  void main(){
+    vec2 g=floor(gl_FragCoord.xy);float R=u_res.y;vec2 uv=(g+.5)/u_res;float asp=u_res.x/u_res.y;vec2 p=vec2(uv.x*asp,uv.y);
+    float d=bayer(g);float hz=.4,gh=floor(hz*R);
+    vec2 sc=vec2(asp*.66,hz+.085);float SR=.14;
+    vec3 col;
+    if(g.y>gh){
+      float v=(uv.y-hz)/(1.-hz);
+      col=sky(floor(v*11.+d)/11.);
+      float st=hash(g);if(v>.45&&st>.992)col+=vec3(.9,.8,.9)*step(.0,sin(u_t*(.5+st*2.)+st*60.))*v;
+      float sd=length(p-sc);
+      col+=vec3(1.,.55,.35)*exp(-sd*5.5)*.55;
+      if(sd<SR){float gy=(sc.y-p.y)/SR;float cut=gy>0.?step(fract(gy*4.-u_t*.04),gy*.55):0.;
+        vec3 sun=mix(vec3(1.,.96,.7),vec3(1.,.45,.45),clamp(gy*.5+.5,0.,1.));
+        if(cut<.5)col=sun;}
+      for(int i=0;i<2;i++){float fi=float(i);
+        if(cloud(p,fi)>.5){bool under=cloud(p-vec2(0.,1./R),fi)<.5;bool under2=cloud(p-vec2(0.,2./R),fi)<.5;
+          vec3 cc=mix(vec3(.5,.22,.46),vec3(.24,.12,.32),fi);
+          col=under?vec3(1.,.7,.55):under2?mix(cc,vec3(1.,.6,.5),.5):cc;}}
+      float isl=hz+.075*noise(vec2(p.x*5.,3.))*smoothstep(asp*.42,asp*.05,p.x)+.03*noise(vec2(p.x*11.,7.))*smoothstep(asp*.5,asp*.1,p.x);
+      float isl2=hz+.035*noise(vec2(p.x*7.,11.))*smoothstep(asp*.72,asp*.98,p.x);
+      if(uv.y<isl2)col=vec3(.34,.15,.36);
+      if(uv.y<isl)col=uv.y>isl-1.5/R?vec3(.42,.18,.38):vec3(.17,.07,.2);
+    }else{
+      float wv=(hz-uv.y)/hz;
+      col=mix(vec3(.42,.2,.45),vec3(.07,.05,.17),pow(wv,.55));
+      col=mix(col,vec3(1.,.62,.5),(1.-smoothstep(0.,.12,wv))*.35);
+      float ts=floor(u_t*5.)/5.,row=g.y;
+      float persp=1./(wv+.06);
+      float sh=sin(p.x*persp*5.-ts*1.7+hash(vec2(row,3.))*6.283)*.5+.5;
+      float cw=.025+wv*.16,cx=abs(p.x-sc.x);
+      float ref=smoothstep(cw,cw*.2,cx);
+      if(sh>1.-ref*.55)col=mix(vec3(1.,.66,.45),vec3(1.,.93,.66),step(.5,ref)*step(.85,sh));
+      else if(sh>.94)col=mix(col,vec3(.95,.5,.6),.55);
+      if(p.x<asp*.42&&wv<.06&&sh<.55)col*=.6;
+    }
+    float bx=mod(u_t*.8,u_res.x+30.)-15.;float bob=step(0.,sin(u_t*1.3));
+    vec2 bl=vec2(g.x-floor(bx),g.y-gh-bob+1.);float b=boat(bl);
+    if(b>0.)col=b>1.5?vec3(.98,.82,.7):vec3(.2,.09,.2);
+    vec2 rl=vec2(bl.x,-bl.y+1.);if(g.y<=gh&&boat(rl)>0.&&hash(vec2(g.y,floor(u_t*5.)))>.3)col=mix(col,vec3(.14,.06,.16),.7);
+    for(int i=0;i<3;i++){float fi=float(i);
+      float px=mod(u_t*(3.+fi)+fi*97.,u_res.x+40.)-20.,py=floor(R*(.7+.08*fi)+3.*sin(u_t*.4+fi*2.));
+      if(bird(vec2(g.x-floor(px),g.y-py),step(.5,fract(u_t*(.9+fi*.2)+fi*.3)))>.5)col=vec3(.16,.07,.2);}
+    gl_FragColor=vec4(rpost(col,uv,d,16.),1.);
+  }`,
+  // Grove: a pine forest at night. Four layers of trees drift past at their own pace with mist between
+  // them, a pixel moon hangs over the ridge, and fireflies wander and blink in the clearing.
+  grove: RETRO_GLSL + `
+  vec3 lc(int i){if(i==0)return vec3(.12,.24,.27);if(i==1)return vec3(.07,.15,.18);if(i==2)return vec3(.035,.085,.1);return vec3(.008,.025,.03);}
+  void main(){
+    vec2 g=floor(gl_FragCoord.xy);float R=u_res.y;vec2 uv=(g+.5)/u_res;float asp=u_res.x/u_res.y;vec2 p=vec2(uv.x*asp,uv.y);
+    float d=bayer(g);
+    float v=floor(uv.y*9.+d)/9.;
+    vec3 col=mix(vec3(.15,.33,.36),vec3(.02,.04,.11),smoothstep(.25,1.,v));
+    float st=hash(g);if(uv.y>.5&&st>.99)col+=vec3(.7,.85,.8)*(.4+.6*step(.0,sin(u_t*(.4+st*1.5)+st*80.)))*uv.y;
+    vec2 mc=vec2(asp*.27,.77);vec2 mq=(g-floor(mc*R));float md=length(mq)/R,MR=.075;
+    col+=vec3(.35,.55,.5)*exp(-md*10.)*.5;
+    if(md<MR){vec3 m=vec3(.88,.95,.82);float cr=noise(mq*.28+3.);m*=cr>.62?.82:1.;
+      float lit=dot(normalize(vec3(mq/R/MR,sqrt(max(0.,1.-dot(mq/R/MR,mq/R/MR))))),normalize(vec3(.5,.3,.8)));
+      m*=floor(clamp(lit,0.,1.)*3.+d+.6)/3.*.35+.68;col=m;}
+    for(int i=0;i<4;i++){float fi=float(i);
+      float sx=p.x*(1.+fi*.45)+u_t*.0035*(1.+fi*1.6)+fi*13.7;
+      float tw=.15+fi*.03;float cell=floor(sx/tw);float hr=hash(vec2(cell,fi+1.));
+      float lx=(fract(sx/tw)-.5-(hr-.5)*.3)*tw;
+      float base=.36-fi*.09+.02*noise(vec2(sx*3.,fi));
+      float th=base+(.07+.09*hr)*(1.+fi*.3);
+      float rel=clamp((th-uv.y)/(th-base),0.,1.);
+      float tier=fract(rel*3.+hr*.5);
+      float hw=(.02+rel*.3)*(th-base)*(.55+.45*tier);
+      bool tree=hr>.12&&uv.y<th&&abs(lx)<hw;
+      if(tree||uv.y<base)col=lc(i);
+      if(tree&&abs(lx)>hw-1.2/R&&lx>0.&&i<3)col+=vec3(.05,.08,.07);
+      float fog=smoothstep(.07,0.,abs(uv.y-base+.01))*smoothstep(.35,.75,fbm(vec2(p.x*2.5+u_t*.01*(fi+1.),fi*4.+u_t*.02)));
+      col=mix(col,vec3(.2,.34,.36),fog*.55*(1.-fi*.18));
+    }
+    for(int i=0;i<18;i++){float fi=float(i);
+      float a=hash(vec2(fi,1.)),b=hash(vec2(fi,2.)),c=hash(vec2(fi,3.));
+      vec2 fp=vec2(fract(a+u_t*.004*(b-.5)+.02*sin(u_t*.3+c*6.))*asp,.06+.26*b+.03*sin(u_t*.45+a*6.));
+      vec2 fg=floor(fp*R);float dd=length(g-fg);
+      float bl=smoothstep(.2,1.,sin(u_t*(.5+c*.7)+a*30.));
+      col+=vec3(.75,1.,.35)*bl*(dd<.5?1.6:.6/(1.+dd*dd*.35));
+    }
+    gl_FragColor=vec4(rpost(col,uv,d,16.),1.);
+  }`,
+  // Phosphor: an amber monitor flying slowly over a valley drawn as ridgelines, each hiding the ones behind
+  // it, toward a dithered sun on the horizon. One colour, five steps of brightness.
+  phosphor: RETRO_GLSL + `
+  float n3(vec2 p){return noise(p)*.55+noise(p*2.1+5.)*.3+noise(p*4.3+9.)*.15;}
+  void main(){
+    vec2 g=floor(gl_FragCoord.xy);float R=u_res.y;vec2 uv=(g+.5)/u_res;float asp=u_res.x/u_res.y;vec2 p=vec2(uv.x*asp,uv.y);
+    float d=bayer(g);float hz=.52;float lum=0.;
+    float st=hash(g+floor(vec2(u_t*.4,0.)));if(uv.y>hz&&hash(g)>.994)lum=.35+.45*step(0.,sin(u_t*(.3+hash(g)*2.)+hash(g)*70.));
+    
+    vec2 pc=vec2(asp*.2,.84);vec2 pq=(p-pc)/.085;float pr=dot(pq,pq);
+    if(pr<1.){vec3 nn=vec3(pq,sqrt(1.-pr));float li=dot(nn,normalize(vec3(.7,.35,.6)));
+      float bands=.82+.18*step(.5,fract(pq.y*2.6+.3*sin(pq.x*2.+u_t*.05)));
+      lum=clamp(li,0.,1.)*.95*bands;}
+    else if(abs(length(pq*vec2(1.,3.2)+vec2(0.,pq.x*.9))-1.55)<.06&&!(pq.y>0.&&pr<1.))lum=.42;
+    float t=u_t*.11;
+    for(int i=0;i<18;i++){float fi=float(i);
+      float z=fi+1.-fract(t);float zi=fi+floor(t);
+      float sy=hz-.95/z;
+      float wx=(p.x-asp*.5)*z*.55;
+      float side=smoothstep(.04,.6,abs(p.x-asp*.5)/asp);
+      float h=pow(n3(vec2(wx*.9,zi*.45)),1.6)*(.1+side*1.1);
+      float ly=sy+h*.55/z;
+      if(abs(uv.y-ly)<.75/R){lum=1.15/(1.+z*.1)*smoothstep(18.,5.,z)*smoothstep(1.,1.8,z);break;}
+      if(uv.y<ly){lum=.0;break;}
+    }
+    lum*=mix(.85,.12,u_dim);
+    lum*=mix(.5,1.,floor(smoothstep(1.4,.5,length((uv-.5)*vec2(1.05,1.25)))*4.+d)/4.);
+    lum=floor(lum*5.+d)/5.;
+    gl_FragColor=vec4(vec3(1.,.66,.24)*lum+vec3(.03,.015,0.)*lum*lum,1.);
+  }`,
+});
 const sky = (() => {
   const c = $('#sky');
   const gl = c.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
@@ -1323,14 +1533,16 @@ const sky = (() => {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) continue;
     progs[k] = { p, a: gl.getAttribLocation(p, 'a'), res: gl.getUniformLocation(p, 'u_res'), t: gl.getUniformLocation(p, 'u_t'), dim: gl.getUniformLocation(p, 'u_dim'), fx: gl.getUniformLocation(p, 'u_fx') };
   }
+  let rows = 0;   // a retro ambient renders one fragment per pixel of a PX_ROWS-tall grid, scaled up with hard edges
   function resize() {
-    const s = Math.min(devicePixelRatio || 1, 2) * .5;
+    const s = rows ? rows / innerHeight : Math.min(devicePixelRatio || 1, 2) * .5;
     c.width = Math.max(1, Math.round(innerWidth * s)); c.height = Math.max(1, Math.round(innerHeight * s));
     gl.viewport(0, 0, c.width, c.height);
   }
   resize(); addEventListener('resize', resize);
   return {
     c,
+    grid(n) { if (n !== rows) { rows = n; resize(); } },
     draw(scene, t, dim, fx) {
       const P = progs[scene];
       if (!P) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
@@ -1345,7 +1557,8 @@ const sky = (() => {
 
 /* ================= state ================= */
 const PAGES = ['home', 'tasks', 'calendar', 'machines', 'claude', 'buddy'];
-const SCENE_NAMES = ['sunrise', 'cloudsea', 'storm', 'moonlit', 'lanterns', 'koi', 'rain', 'lumiere', 'orbit', 'off'];
+const SCENE_NAMES = ['sunrise', 'cloudsea', 'storm', 'moonlit', 'lanterns', 'koi', 'rain', 'lumiere', 'orbit', 'off', 'tide', 'grove', 'phosphor'];
+const RETRO = ['tide', 'grove', 'phosphor'];
 let scene = SCENE_NAMES.includes(store.get('ss-scene2')) ? store.get('ss-scene2') : 'cloudsea';
 let night = false, pageIndex = 0;
 const native = window.Subscreen || null;          // the Android app's bridge, when running in it
@@ -1529,7 +1742,49 @@ function whenText(isoStr) {
   const day = diff === 0 ? 'today' : diff === 1 ? 'tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short' });
   return `${day} ${hm(d)}`;
 }
+/* the retro clock: each digit a 5×7 board of cells. When the minute turns, the cells a digit no longer
+   needs fall away first, then the new ones pop in on a left-to-right sweep, the right-hand digit first. */
+const PX_FONT = {
+  0: '.###.#...##...##...##...##...#.###.', 1: '..#...##....#....#....#....#...###.',
+  2: '.###.#...#....#...#...#...#...#####', 3: '####.....#....#.###.....#....#####.',
+  4: '...#...##..#.#.#..#.#####...#....#.', 5: '######....####.....#....##...#.###.',
+  6: '..##..#...#....####.#...##...#.###.', 7: '#####....#...#...#...#....#....#...',
+  8: '.###.#...##...#.###.#...##...#.###.', 9: '.###.#...##...#.####....#...#..##..',
+};
+let pxShown = null;
+const pxBoard = (() => {
+  const el = $('#pxclock'), digits = [];
+  for (let k = 0; k < 5; k++) {
+    const d = document.createElement('div');
+    d.className = k === 2 ? 'pxcol' : 'pxd';
+    const n = k === 2 ? 7 : 35, col0 = [0, 6, 12, 14, 20][k];
+    for (let j = 0; j < n; j++) {
+      const c = document.createElement('i');
+      if (k === 2) { if (j === 2 || j === 4) c.className = 'on'; }
+      else c.style.setProperty('--k', col0 + (j % 5) + Math.floor(j / 5));
+      d.appendChild(c);
+    }
+    el.appendChild(d);
+    if (k !== 2) digits.push([...d.children]);
+  }
+  return digits;
+})();
+function setPx(v) {
+  if (v === pxShown) return;
+  const old = pxShown; pxShown = v;
+  pxBoard.forEach((cells, k) => {
+    if (old && old[k] === v[k]) return;
+    const glyph = PX_FONT[v[k]], first = !old || reduce, lag = (3 - k) * .14;   // right-hand digit first
+    cells.forEach((c, j) => {
+      const on = glyph[j] === '#', was = c.classList.contains('on');
+      if (on === was && !first) return;
+      c.style.setProperty('--d', first ? '0s' : (on ? lag + .3 + (j % 5) * .06 + Math.random() * .12 : lag + Math.random() * .22).toFixed(2) + 's');
+      c.classList.toggle('on', on); c.classList.toggle('off', !on);
+    });
+  });
+}
 function tickHome(now) {
+  setPx(pad(now.getHours()) + pad(now.getMinutes()));
   setFlip('fH', pad(now.getHours()));
   setFlip('fM', pad(now.getMinutes()));
   $('#clock').setAttribute('aria-label', hm(now));
@@ -2313,13 +2568,19 @@ const media = (() => {
 })();
 
 function setScene(k, instant) {
+  const retro = RETRO.includes(k), apply = () => {
+    scene = k;
+    if (retro) root.dataset.retro = ''; else delete root.dataset.retro;
+    sky?.grid(retro ? PX_ROWS : 0); fauna.pixel(retro ? PX_ROWS * 3 : 0);   // the cat is line art: a finer grid keeps its strokes whole
+    if (document.fonts) document.fonts.ready.then(fitPages);
+  };
   root.dataset.scene = k;
   media.use(k);
   $$('.menu [data-scene]').forEach(b => b.classList.toggle('on', b.dataset.scene === k));
   store.set('ss-scene2', k);
-  if (instant || !sky) { scene = k; return; }
+  if (instant || !sky) { apply(); return; }
   sky.c.style.opacity = 0;
-  setTimeout(() => { scene = k; sky.c.style.opacity = 1; }, 450);
+  setTimeout(() => { apply(); sky.c.style.opacity = 1; }, 450);
 }
 $$('.menu [data-scene]').forEach(b => b.addEventListener('click', () => setScene(b.dataset.scene)));
 $('#nightBtn').addEventListener('click', e => {
@@ -2697,7 +2958,8 @@ const fauna = (() => {
   let D = 1, W = 0, H = 0, now = 0, alphaNow = 1, eyeCol = '#94e2d5';
   let enabled = store.get('ss-animals', '1') === '1';
   const cl = $('#catLayer'), cx = cl.getContext('2d');   // the cat sits above the app, so the side panel's scrim never dims it
-  const resize = () => { D = Math.min(devicePixelRatio || 1, 2); W = c.width = cl.width = Math.round(innerWidth * D); H = c.height = cl.height = Math.round(innerHeight * D); };
+  let rows = 0;   // in a retro ambient the animals are drawn on the sky's pixel grid
+  const resize = () => { D = rows ? rows / innerHeight : Math.min(devicePixelRatio || 1, 2); W = c.width = cl.width = Math.round(innerWidth * D); H = c.height = cl.height = Math.round(innerHeight * D); x.imageSmoothingEnabled = cx.imageSmoothingEnabled = !rows; };
   resize(); addEventListener('resize', resize);
 
 
@@ -3972,6 +4234,7 @@ const fauna = (() => {
     get enabled() { return enabled; },
     feed(px, py) { const b = cat.box; if (enabled && !(b && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h)) feed(px, py); },
     resetFont() {},
+    pixel(n) { if (n !== rows) { rows = n; resize(); } },
   };
 })();
 $('#animalsBtn').setAttribute('aria-pressed', String(fauna.enabled));
