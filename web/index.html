@@ -1687,14 +1687,15 @@ const KEYS = [
 /* ================= agents: the PC and the laptop ================= */
 // Each computer runs agent/subscreen_agent.py. The phone polls every one of
 // them; the one touched most recently is "active" and gets the controls.
-// The hub (the Mac mini, kind "Hub") is nobody's desk: it is active only when nothing else answers.
+// The hub (an always-on server, kind "Hub") is nobody's desk: it is active only when nothing else answers.
 // Tailscale IPs, not MagicDNS names: Android's Tailscale often reports "DNS unavailable",
 // and then the names do not resolve although the devices are connected.
-const TS_IPS = { omarchy: '100.64.197.79', archlinux: '100.108.237.63', macmini: '100.110.151.45' };
-const DEFAULT_AGENTS = ['omarchy', 'archlinux', 'macmini'].map(n => TS_IPS[n] + ':8765');
+const TS_IPS = { omarchy: '100.64.197.79', archlinux: '100.108.237.63', hub: '100.124.110.123' };
+const RETIRED = { 'macmini:8765': 'hub:8765', '100.110.151.45:8765': 'hub:8765' };   // the hub before this one, in saved lists
+const DEFAULT_AGENTS = ['omarchy', 'archlinux', 'hub'].map(n => TS_IPS[n] + ':8765');
 // a list saved before the switch still names the machines; swap those names for their IPs
 const savedAgents = () => loadJSON('ss-agents', DEFAULT_AGENTS)
-  .map(addr => { const [h, port] = addr.split(':'); return TS_IPS[h] ? `${TS_IPS[h]}:${port || 8765}` : addr; });
+  .map(addr => { const [h, port] = (RETIRED[addr] || addr).split(':'); return TS_IPS[h] ? `${TS_IPS[h]}:${port || 8765}` : addr; });
 let agents = [];
 let pinned = null;
 function setAgents(list) {

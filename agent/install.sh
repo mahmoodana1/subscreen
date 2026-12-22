@@ -4,8 +4,7 @@
 #
 #   ./agent/install.sh            install / update, then (re)start the service
 #   ./agent/install.sh --no-hooks skip the Claude Code hook
-#   ./agent/install.sh --headless run without a desktop session (the Mac mini hub; needs lingering,
-#                                 which agent/hub-linux.sh turns on)
+#   ./agent/install.sh --headless run without a desktop session (needs lingering)
 #   ./agent/install.sh --remove   stop the service and remove the hook
 #
 # Safe to run again: it only rewrites its own unit and its own hook entries.

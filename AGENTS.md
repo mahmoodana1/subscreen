@@ -2,9 +2,9 @@
 
 ## Project Structure & Module Organization
 
-This repository turns an old Android phone into a clock and dashboard for the user's computers, with an iPhone calendar and tasks app beside it. `HUB.md` and `MINI.md` describe the setup in full.
+This repository turns an old Android phone into a clock and dashboard for the user's computers, with an iPhone calendar and tasks app beside it. `HUB.md` describes the setup in full.
 
-- `agent/`: `subscreen_agent.py`, a standard-library Python service that runs on every computer (and on the Mac mini hub) and serves that machine's state as JSON on port 8765. `install.sh` installs it as a systemd user service, `claude_hook.py` feeds Claude Code session state to it, and `hub-linux.sh` / `hub-pair.sh` set up the hub.
+- `agent/`: `subscreen_agent.py`, a standard-library Python service that runs on every computer (and on the always-on hub) and serves that machine's state as JSON on port 8765. `install.sh` installs it as a systemd user service, `claude_hook.py` feeds Claude Code session state to it, and `hub-deploy.sh` puts it on the hub.
 - `web/`: the page the phone shows, including its fonts and `athan.mp3`.
 - `app/`: the Android wrapper around `web/`, built with Gradle (`build.gradle`, `settings.gradle`, `gradle.properties`).
 - `plan/`: the iPhone's Plan app, served by the agent.

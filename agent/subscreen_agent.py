@@ -33,13 +33,13 @@ Android and iOS peers on the tailnet, or the addresses in the config file.
 With "ntfy" set, the agent also pushes task reminders to that ntfy topic, for
 the iPhone (which cannot keep the page running in the background).
 
-The same agent runs headless on the Mac mini as the always-on hub
-(agent/hub-linux.sh, kind "Hub"): with no desktop around it only serves Plan and pushes.
+The same agent runs headless on a small cloud server as the always-on hub
+(agent/hub-deploy.sh, kind "Hub"): with no desktop around it only serves Plan and pushes.
 
 Standard library only. Config (optional): ~/.config/subscreen/agent.json
     {"port": 8765, "kind": "Desktop", "allow_actions_from": ["100.x.y.z"],
      "ntfy": "https://ntfy.sh/some-long-secret-topic", "ntfy_token": "tk_...",
-     "tailscale_socket": "/path/to/tailscaled.sock"}
+     "tailscale_socket": "/path/to/tailscaled.sock", "proxy_port": 8768}
 
     python3 agent/subscreen_agent.py --test-push    send one test notification and exit
 """
@@ -1339,6 +1339,18 @@ class Server(ThreadingHTTPServer):
         self.server_name, self.server_port = "subscreen", self.server_address[1]
 
 
+class ProxyHandler(Handler):
+    """Behind `tailscale serve --tcp --proxy-protocol=1`: the caller's address comes in a first line,
+    "PROXY TCP4 <source> <dest> <port> <port>". The hub needs it for phones that call it by IP."""
+
+    def handle(self):
+        parts = self.rfile.readline(108).decode("ascii", "replace").split()
+        if len(parts) != 6 or parts[0] != "PROXY":
+            return
+        self.client_address = (parts[2], int(parts[4]))
+        super().handle()
+
+
 def main():
     if "--test-push" in sys.argv:
         if not CONFIG.get("ntfy"):
@@ -1347,6 +1359,9 @@ def main():
         return print("sent to", CONFIG["ntfy"])
     port = int(CONFIG.get("port", 8765))
     server = Server((CONFIG.get("bind", "::"), port), Handler)
+    if CONFIG.get("proxy_port"):
+        proxied = Server(("::ffff:127.0.0.1", int(CONFIG["proxy_port"])), ProxyHandler)
+        threading.Thread(target=proxied.serve_forever, daemon=True).start()
     threading.Thread(target=refresh_timetable_daily, daemon=True).start()
     if CONFIG.get("ntfy"):
         threading.Thread(target=push_loop, daemon=True).start()
