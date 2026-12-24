@@ -92,11 +92,14 @@ const kit = {
   use(P, vals = {}) {
     if (!P) return false;
     const u = P.u, f = kit.f, k = kit.res[1] / canvas.height; gl.useProgram(P.p);
+    if (P.seen !== f || P.rw !== kit.res[0] || P.rh !== kit.res[1]) {   // the same for every draw of a frame
+    P.seen = f; P.rw = kit.res[0]; P.rh = kit.res[1];
     gl.uniform2f(u.uRes, kit.res[0], kit.res[1]); gl.uniform1f(u.uT, f.t); gl.uniform1f(u.uDim, f.dim); gl.uniform1f(u.uK, f.alpha); gl.uniform1f(u.uTurn, f.turn); gl.uniform1f(u.uPk, f.pk); gl.uniform1f(u.uShut, cur?.shutter || 0);
     gl.uniform4f(u.uBox, f.box[0] * k, f.box[1] * k, f.box[2] * k, clock.pitch); gl.uniform2f(u.uSpan, SPANX, SPANY); gl.uniform4fv(u.uMorph, f.morph);
     gl.uniform4f(u.uPanel, f.panel[0] * k, f.panel[1] * k, f.panel[2] * k, f.panel[3] * k);
     gl.uniform4f(u.uCalm, f.calm[0] * k, f.calm[1] * k, f.calm[2] * k, f.calm[3] * k);
     gl.uniform4f(u.uTap, f.tap[0] * k, f.tap[1] * k, f.tap[2], f.tap[3]);
+    }
     let n = 0;
     const bind = (loc, t) => { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc, n++); };
     if (u.uA) bind(u.uA, clock.a); if (u.uB) bind(u.uB, clock.b);
@@ -206,7 +209,7 @@ function prepare(theme, s) {
 
 /* ---------- running a theme ---------- */
 const THEMES = window.Myth.themes = window.Myth.themes || {};
-let cur = null, ready = false, dead = false, giveUp = null, token = 0, scale = 1.5, slow = 0, lastDraw = 0, T = 0, wait = 0;
+let cur = null, ready = false, dead = false, giveUp = null, token = 0, scale = 1.5, slow = 0, dropped = 0, raised = -1e9, patience = 90000, lastDraw = 0, T = 0, wait = 0;
 const tap = [0, 0, -99, 0];
 let calm = [0, 0, 0, 0];
 let pan = null, pk = 0;   // the side panel, eased: it grows with its rows and fades with the idle layout
@@ -243,7 +246,11 @@ return {
     if (now - lastDraw < 12) return;                    // a 120 Hz screen gets every other frame
     if (o.dim > .97 && now - lastDraw < 30) return;     // behind another page, half of that again
     const gap = now - lastDraw; lastDraw = now;
-    if (o.dim < .5 && gap < 200) { slow += (gap - slow) * .03; if (slow > 24 && scale > .75 && T > 3) { scale -= .25; slow = 14; resize(); } }   // a hot phone: fewer pixels rather than dropped frames
+    if (o.dim < .5 && gap < 200) {
+      slow += (Math.min(gap, 50) - slow) * .03;
+      if (slow > 24 && scale > .75 && T > 3) { scale -= .25; slow = 14; if (now - raised < 30000) patience *= 2; dropped = now; resize(); }
+      else if (scale < 1.5 && slow < 18.5 && now - dropped > patience) { scale += .25; slow = 14; raised = dropped = now; resize(); }   // cooled down: try the sharper picture again, less often each time it fails
+    }   // a hot phone: fewer pixels rather than dropped frames
     setTime(cur, o.time, T); prepare(cur, o.next);
     const s = canvas.height / innerHeight, b = o.box, W = clock.width, since = T - clock.turnAt;
     const h = b.width / W, morph = [0, 1, 2, 3].map(i => clock.changed[i] ? smooth(0, 1, (since - (3 - i) * (cur.stagger ?? .22)) / (cur.morphTime || 1.6)) : 1);
@@ -413,16 +420,19 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
     }
   }
   // short shading strokes from an edge inwards
-  function hatch(x, P, from, to, len, ang, gap = 7, w = 2.4) {
+  function hatch(x, P, from, to, len, ang, gap = 7, w = 2.4, col = INK) {
     const L = curve(P, false, 40); let acc = 0;
     for (let i = 1; i < L.length; i++) {
       const t = i / L.length; acc += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); if (t < from || t > to || acc < gap * ra(.6, 1.4)) continue; acc = 0;
       const s = len * ra(.45, 1.15) * Math.min(1, (t - from) * 8 + .3, (to - t) * 8 + .3), a = ang + ra(-.13, .13), p = L[i];
-      pen(x, [[p[0], p[1]], [p[0] + Math.cos(a) * s * .5 + 1.5, p[1] + Math.sin(a) * s * .5], [p[0] + Math.cos(a) * s, p[1] + Math.sin(a) * s]], w);
+      pen(x, [[p[0], p[1]], [p[0] + Math.cos(a) * s * .5 + 1.5, p[1] + Math.sin(a) * s * .5], [p[0] + Math.cos(a) * s, p[1] + Math.sin(a) * s]], w, { col });
     }
   }
   const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
   const TAU = Math.PI * 2;
+
+  // the same hand paints the scenes in myth2.js
+  Myth.hand = { seed: n => { seed = n; }, R, ra, curve, trace, drag, pen, hatch, sheet, figures: () => N };
 
   /* ---------- clouds ---------- */
   // heads of cloud on one heap; 'sea' ones are filled down to the bottom, free ones have a flat, ragged foot

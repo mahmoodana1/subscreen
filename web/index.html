@@ -159,10 +159,10 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .menu-btn{width:30px;height:30px;margin:-4px -6px -4px 0;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:color .2s,background .2s}
 .menu-btn svg{width:16px;height:16px}
 .menu-btn[aria-expanded="true"]{color:var(--text);background:var(--sel)}
-.menu{position:fixed;top:calc(env(safe-area-inset-top,0px) + 46px);right:16px;z-index:30;width:min(600px,calc(100vw - 32px));max-height:calc(100% - 60px);overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0 24px;background:rgba(12,12,12,.93);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px var(--faint),0 20px 60px rgba(0,0,0,.7);border-radius:16px;padding:14px 16px 6px;box-sizing:border-box;transform-origin:top right;animation:menuIn .25s cubic-bezier(.22,.9,.24,1)}
+.menu{position:fixed;top:calc(env(safe-area-inset-top,0px) + 46px);right:16px;z-index:30;width:min(650px,calc(100vw - 32px));max-height:calc(100% - 60px);overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0 24px;background:rgba(12,12,12,.93);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px var(--faint),0 20px 60px rgba(0,0,0,.7);border-radius:16px;padding:14px 16px 6px;box-sizing:border-box;transform-origin:top right;animation:menuIn .25s cubic-bezier(.22,.9,.24,1)}
 .menu h3{margin:0 0 10px;font:500 10px var(--f-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:12px}
-.sw{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:10.5px;color:var(--sub)}
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px 3px;margin-bottom:12px}
+.sw{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:9.5px;white-space:nowrap;color:var(--sub)}
 .sw i{width:38px;height:38px;max-width:100%;border-radius:50%;box-shadow:inset 0 0 0 1px var(--faint);transition:box-shadow .2s,transform .2s}
 .sw:active i{transform:scale(.92)}
 .sw.on{color:var(--text)}
@@ -177,6 +177,9 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .sw[data-scene="lumiere"] i{background:radial-gradient(circle at 30% 30%,#fff8 0 3%,transparent 4%),radial-gradient(circle at 70% 55%,#fff6 0 2%,transparent 3%),linear-gradient(90deg,transparent 60%,#0b0a10 60% 66%,transparent 66%),linear-gradient(180deg,#07080f,#20202f 55%,#6a4a36 78%,#5d6070 80%)}
 .sw[data-scene="orbit"] i{background:radial-gradient(circle at 50% 160%,#04070f 58%,#ffd9a0 60%,#4a8cff 62%,#0e1d55 66%,transparent 71%),#000}
 .sw[data-scene="off"] i{background:#000}
+.sw[data-scene="hanaikada"] i{background:radial-gradient(circle at 38% 40%,#fbe3e4 0 9%,transparent 10%),radial-gradient(circle at 54% 52%,#f3b2c2 0 11%,transparent 12%),radial-gradient(circle at 40% 62%,#f7c9d2 0 9%,transparent 10%),radial-gradient(circle at 100% 100%,#4fa57c 0 34%,transparent 35%),#17386a}
+.sw[data-scene="tsuyu"] i{background:linear-gradient(#3f8350 0 20%,#1d4a38 20% 24%,transparent 24%),radial-gradient(circle at 50% 78%,#ea4a2c 0 9%,transparent 10%),linear-gradient(transparent 58%,#8fe0cc 58% 86%,transparent 86%) 50% 0/46% 100% no-repeat,linear-gradient(transparent 34%,rgba(196,230,220,.5) 34% 86%,transparent 86%) 50% 0/46% 100% no-repeat,#17403f}
+.sw[data-scene="lullaby"] i{background:linear-gradient(#ffe08a,#ffe08a) 26% 52%/16% 16% no-repeat,linear-gradient(#ffd071,#ffd071) 50% 52%/16% 16% no-repeat,linear-gradient(#ffeab0,#ffeab0) 50% 78%/16% 16% no-repeat,linear-gradient(#171033,#171033) 26% 78%/16% 16% no-repeat,linear-gradient(#171033,#171033) 74% 52%/16% 16% no-repeat,linear-gradient(#ffc06a,#ffc06a) 74% 78%/16% 16% no-repeat,linear-gradient(transparent 32%,#35225a 32%),linear-gradient(#3a1d6e,#e0738f)}
 .sw[data-scene="nimbus"] i{background:radial-gradient(circle at 66% 30%,#fbf0b2 0 15%,transparent 16%),radial-gradient(circle at 30% 92%,#d3f3d0 0 34%,transparent 35%),radial-gradient(circle at 74% 98%,#8fe0c8 0 32%,transparent 33%),#2c5fd6}
 .sw[data-scene="urushi"] i{background:radial-gradient(circle at 50% 36%,#c8371c 0 9%,transparent 10%),radial-gradient(circle at 78% 100%,#0a0706 0 12%,#dbab5c 13% 17%,#0a0706 18% 28%,#dbab5c 29% 33%,transparent 34%),#0a0706}
 .sw[data-scene="leviathan"] i{background:radial-gradient(circle at 60% 40%,#f0b43a 0 5%,transparent 6%),radial-gradient(ellipse 44% 20% at 50% 62%,#ece5d2 0 80%,transparent 82%),repeating-linear-gradient(176deg,#050505 0 4px,#8f897a 4px 5px)}
@@ -605,6 +608,43 @@ body:has(.app.alerting) #fauna{opacity:.4}
 :root[data-scene="nimbus"] .g .bar{height:5px;border-radius:3px 6px 4px 5px;background:#2c37ac}
 :root[data-scene="nimbus"] .glance .g .bar i{height:5px;border-radius:3px 6px 4px 5px}
 :root[data-scene="nimbus"] .note .bub{background:rgba(24,20,112,.95)}
+:root[data-scene="hanaikada"]{--f-ui:"Yuji Syuku",serif;--f-num:"Yuji Syuku",serif;--text:#fdf1ea;--sub:#c5d8d2;--muted:#8fb0b0;--faint:#1f4a52;--hair:rgba(197,216,210,.2);--sel:rgba(197,216,210,.1);--accent:#f4a9bb;--sand:#f4a9bb;--teal:#8fd3b4;--rose:#f0705a}
+:root[data-scene="hanaikada"] .clockblock{margin-top:-13vh}
+:root[data-scene="hanaikada"] .when{font-family:var(--f-ui);text-shadow:0 0 4px rgba(8,18,48,.9),0 1px 6px rgba(8,18,48,.9),0 0 18px rgba(8,18,48,.8)}
+:root[data-scene="hanaikada"] .g{border-bottom-color:transparent}
+:root[data-scene="hanaikada"] .g .bar{height:4px;border-radius:4px 2px 3px 5px;background:#0c2c38}
+:root[data-scene="hanaikada"] .glance .g .bar i{height:4px;border-radius:4px 2px 3px 5px}
+:root[data-scene="hanaikada"] .note .bub{background:rgba(12,29,67,.95)}
+:root[data-scene="tsuyu"]{--f-ui:"Yuji Syuku",serif;--f-num:"Yuji Syuku",serif;--text:#eefaf0;--sub:#b9d6c4;--muted:#86ab9d;--faint:#1c4a4c;--hair:rgba(185,214,196,.2);--sel:rgba(185,214,196,.1);--accent:#ffb84d;--sand:#ffb84d;--teal:#8fe0cc;--rose:#ea4a2c}
+:root[data-scene="tsuyu"] .clockblock{margin-top:8vh}
+:root[data-scene="tsuyu"] .app.idle .clockblock{margin-top:12vh;margin-left:16vh}
+:root[data-scene="tsuyu"] .app.idle .when{transform:translate(-18.2vh,23vh);letter-spacing:.05em}
+:root[data-scene="tsuyu"] .when{font-family:var(--f-ui);margin-top:20vh;text-shadow:0 0 4px rgba(8,26,31,.95),0 1px 8px rgba(8,26,31,.9),0 0 20px rgba(8,26,31,.8)}
+:root[data-scene="tsuyu"] .when{transition:opacity .5s}
+:root[data-scene="tsuyu"].pour .when{opacity:.28}   /* the water comes down in front of the words */
+:root[data-scene="tsuyu"] .g{border-bottom-color:transparent}
+:root[data-scene="tsuyu"] .g .bar{height:5px;border-radius:5px;background:#0a2229;box-shadow:inset 0 0 0 1px rgba(143,224,204,.25)}
+:root[data-scene="tsuyu"] .glance .g .bar i{height:5px;border-radius:5px;background:var(--teal)}
+:root[data-scene="tsuyu"] .note .bub{background:rgba(12,36,42,.96)}
+:root[data-scene="lullaby"]{--f-ui:"Lullaby","Pixelify Sans",sans-serif;--f-num:"Lullaby","Pixelify Sans",sans-serif;--text:#fff1d6;--sub:#d9b8dc;--muted:#a487bf;--faint:#3d2a63;--hair:rgba(217,184,220,.2);--sel:rgba(217,184,220,.1);--accent:#ffd071;--sand:#ffd071;--teal:#9fe0d0;--rose:#f27a9a}
+:root[data-scene="lullaby"] .flipclock,:root[data-scene="lullaby"] .app.idle .flipclock{--w:min(82cqw,138vh);height:45.5vh}
+:root[data-scene="lullaby"] .clockblock,:root[data-scene="lullaby"] .app.idle .clockblock{margin-top:3vh}
+:root[data-scene="lullaby"] .when{font-family:"Silkscreen",var(--f-ui);font-size:clamp(11px,3.5vh,17px);letter-spacing:.02em;word-spacing:-.12em;margin-top:2.2vh;transform:translateY(1.9vh);text-shadow:0 2px 0 rgba(20,10,45,.9)}
+:root[data-scene="lullaby"] .app.idle .when{transform:translateY(12.4vh)}
+:root[data-scene="lullaby"] .g{border-bottom-color:transparent}
+:root[data-scene="lullaby"] .g .bar,:root[data-scene="lullaby"] .glance .g .bar i{height:6px;border-radius:0}
+:root[data-scene="lullaby"] .g .bar{background:#1d1238}
+:root[data-scene="lullaby"] .note .bub{background:rgba(29,18,56,.96)}
+@media (max-aspect-ratio:1/1){   /* upright: the date is what must fit */
+  :root:is([data-scene="hanaikada"],[data-scene="tsuyu"],[data-scene="lullaby"]) .when{font-size:min(3vw,15px);letter-spacing:.02em}
+  :root:is([data-scene="hanaikada"],[data-scene="tsuyu"],[data-scene="lullaby"]) .dock{gap:0;max-width:100%}
+  :root:is([data-scene="hanaikada"],[data-scene="tsuyu"],[data-scene="lullaby"]) .dock button{font-size:11px;letter-spacing:0;padding-inline:9px}
+  :root[data-scene="tsuyu"] .app.idle .clockblock{margin-left:0;margin-top:0}
+  :root[data-scene="tsuyu"] .when{margin-top:4vh}
+  :root[data-scene="tsuyu"] .app.idle .when{transform:none}
+  :root[data-scene="lullaby"] .when{font-size:min(2.7vw,13px)}
+  :root[data-scene="lullaby"] .when,:root[data-scene="lullaby"] .app.idle .when{transform:none}
+}
 :root[data-scene="nimbus"] #catLayer{filter:brightness(1.05) sepia(.12)}
 :root[data-scene="urushi"] .when{text-shadow:none;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(94deg,#dcb571 0 12%,#c49a56 20%,#d9b069 30% 62%,#c79d59 72%,#d9b069 86%)}   /* the dust did not take evenly */
 :root[data-scene="urushi"] .g{border-bottom-color:transparent}
@@ -615,6 +655,7 @@ body:has(.app.alerting) #fauna{opacity:.4}
 :root[data-scene="urushi"]{--f-ui:"Zen Antique",serif;--f-num:"Zen Antique",serif;--f-flip:"Zen Antique",serif;--text:#dcb877;--sub:#b3a06c;--muted:#8d8059;--faint:#26201a;--hair:rgba(200,160,95,.16);--sel:rgba(200,160,95,.08);--accent:#d9ab5c;--sand:#d9ab5c;--teal:#a9bfb0;--rose:#c8371c}
 :root[data-scene="leviathan"]{--f-ui:"IM Fell Double Pica",serif;--f-num:"IM Fell Double Pica",serif;--f-flip:"IM Fell Double Pica",serif;--text:#ece5d2;--sub:#bdb5a0;--muted:#958d79;--faint:#2b2820;--hair:rgba(236,229,208,.16);--sel:rgba(236,229,208,.07);--accent:#f0b43a;--sand:#f0b43a;--teal:#ece5d2}
 @media (max-aspect-ratio:1/1){
+  .app{grid-template-columns:minmax(0,1fr)}   /* or a wide row pushes the page past the edge */
   .mode{display:none}
   .home,.cols,.claude{grid-template-columns:minmax(0,1fr)}
   .home{gap:36px}   /* room for the cat's back above its shelf */
@@ -808,6 +849,9 @@ body:has(.app.alerting) #fauna{opacity:.4}
       <button class="sw" type="button" data-scene="nimbus"><i></i>Nimbus</button>
       <button class="sw" type="button" data-scene="urushi"><i></i>Urushi</button>
       <button class="sw" type="button" data-scene="leviathan"><i></i>Leviathan</button>
+      <button class="sw" type="button" data-scene="hanaikada"><i></i>Hanaikada</button>
+      <button class="sw" type="button" data-scene="tsuyu"><i></i>Tsuyu</button>
+      <button class="sw" type="button" data-scene="lullaby"><i></i>Lullaby</button>
     </div>
     <button class="rowt" type="button" id="animalsBtn" aria-pressed="true">Animals<span class="switch"></span></button>
     <button class="rowt" type="button" id="nightBtn" aria-pressed="false">Night mode<span class="switch"></span></button>
@@ -854,6 +898,7 @@ body:has(.app.alerting) #fauna{opacity:.4}
 </div>
 
 <script src="myth.js"></script>
+<script src="myth2.js"></script>
 <script>
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
@@ -1711,8 +1756,8 @@ const sky = (() => {
 
 /* ================= state ================= */
 const PAGES = ['home', 'tasks', 'calendar', 'machines', 'claude', 'buddy'];
-const SCENE_NAMES = ['sunrise', 'cloudsea', 'storm', 'moonlit', 'lanterns', 'koi', 'rain', 'lumiere', 'orbit', 'off', 'tide', 'grove', 'window', 'nimbus', 'urushi', 'leviathan'];
-const MYTHIC = ['nimbus', 'urushi', 'leviathan'];   // drawn whole, clock included, by myth.js
+const SCENE_NAMES = ['sunrise', 'cloudsea', 'storm', 'moonlit', 'lanterns', 'koi', 'rain', 'lumiere', 'orbit', 'off', 'tide', 'grove', 'window', 'nimbus', 'urushi', 'leviathan', 'hanaikada', 'tsuyu', 'lullaby'];
+const MYTHIC = ['nimbus', 'urushi', 'leviathan', 'hanaikada', 'tsuyu', 'lullaby'];   // drawn whole, clock included, by myth.js
 const RETRO = ['tide', 'grove', 'window'];
 // a mythic scene that took the page down with it is not opened again by itself: 'ss-myth-try' is set while one starts and taken away once it has run a while
 if (MYTHIC.includes(store.get('ss-scene2')) && (store.get('ss-myth-try') || !store.get('ss-myth-safe'))) store.set('ss-scene2', 'cloudsea');
