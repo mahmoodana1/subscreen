@@ -53,7 +53,7 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 #catLayer{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:3}
 
 .app{position:fixed;inset:0;z-index:2;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 20px calc(env(safe-area-inset-bottom,0px) + 8px);box-sizing:border-box;max-width:1400px;margin:0 auto;transition:filter .8s}
-:root[data-night] .app,:root[data-night] #fauna,:root[data-night] #sky,:root[data-night] #media{filter:grayscale(1) sepia(1) hue-rotate(-38deg) saturate(3.2) brightness(.72)}
+:root[data-night] .app,:root[data-night] #fauna,:root[data-night] #sky,:root[data-night] #myth,:root[data-night] #media{filter:grayscale(1) sepia(1) hue-rotate(-38deg) saturate(3.2) brightness(.72)}
 
 /* ---------- top rail ---------- */
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:28px;font-size:12px}
@@ -177,6 +177,9 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .sw[data-scene="lumiere"] i{background:radial-gradient(circle at 30% 30%,#fff8 0 3%,transparent 4%),radial-gradient(circle at 70% 55%,#fff6 0 2%,transparent 3%),linear-gradient(90deg,transparent 60%,#0b0a10 60% 66%,transparent 66%),linear-gradient(180deg,#07080f,#20202f 55%,#6a4a36 78%,#5d6070 80%)}
 .sw[data-scene="orbit"] i{background:radial-gradient(circle at 50% 160%,#04070f 58%,#ffd9a0 60%,#4a8cff 62%,#0e1d55 66%,transparent 71%),#000}
 .sw[data-scene="off"] i{background:#000}
+.sw[data-scene="nimbus"] i{background:radial-gradient(circle at 66% 30%,#fbf0b2 0 15%,transparent 16%),radial-gradient(circle at 30% 92%,#d3f3d0 0 34%,transparent 35%),radial-gradient(circle at 74% 98%,#8fe0c8 0 32%,transparent 33%),#2c5fd6}
+.sw[data-scene="urushi"] i{background:radial-gradient(circle at 50% 36%,#c8371c 0 9%,transparent 10%),radial-gradient(circle at 78% 100%,#0a0706 0 12%,#dbab5c 13% 17%,#0a0706 18% 28%,#dbab5c 29% 33%,transparent 34%),#0a0706}
+.sw[data-scene="leviathan"] i{background:radial-gradient(circle at 60% 40%,#f0b43a 0 5%,transparent 6%),radial-gradient(ellipse 44% 20% at 50% 62%,#ece5d2 0 80%,transparent 82%),repeating-linear-gradient(176deg,#050505 0 4px,#8f897a 4px 5px)}
 .sw[data-scene="tide"] i{border-radius:0;background:linear-gradient(180deg,#1a1030 0 18%,#4a2050 18% 34%,#b04a68 34% 48%,#ff9a6a 48% 58%,#3a1c46 58% 70%,#ffcf8a 70% 74%,#241434 74% 100%)}
 .sw[data-scene="window"] i{border-radius:0;background:linear-gradient(90deg,#4a4630 0 16%,transparent 16% 86%,#433c2c 86%),linear-gradient(-4deg,transparent 54%,#000 54% 56%,#6b5540 56% 66%,#000 66% 68%,transparent 68%),linear-gradient(3deg,transparent 28%,#000 28% 30%,#6b5540 30% 40%,#000 40% 42%,transparent 42%),linear-gradient(180deg,#1a1d1d 0 40%,#c25a1a 40% 44%,#111414 44% 80%,#2a2016 80%)}
 .sw[data-scene="grove"] i{border-radius:0;background:linear-gradient(90deg,transparent 0 30%,#06100e 30% 42%,transparent 42% 62%,#06100e 62% 80%,transparent 80%) 0 100%/100% 55% no-repeat,radial-gradient(circle at 30% 30%,#dcebc8 0 12%,transparent 13%),linear-gradient(180deg,#081022 0 50%,#163a3c 50% 75%,#0b1a18 75%)}
@@ -561,6 +564,56 @@ body:has(.app.alerting) #fauna{opacity:.4}
 @keyframes pxBlink{50%{opacity:.3}}
 :root[data-scene="tide"] .pxclock{filter:drop-shadow(0 0 calc(var(--c)*.9) rgba(30,6,30,.35))}
 
+/* ---------- mythic: Nimbus, Urushi and Leviathan ----------
+   myth.js draws the scene and the digits together, so here the clock is only an empty box of the right shape;
+   the words around it take the theme's face and its material. */
+#myth{position:fixed;inset:0;width:100%;height:100%;display:none;background:#000;opacity:0;transition:opacity .9s}
+:root[data-myth] #myth{display:block}
+:root[data-myth] #sky{display:none}
+:root[data-myth] .flipclock{--w:min(92cqw,calc(52vh*var(--rat,3.4)));width:var(--w);height:calc(var(--w)/var(--rat,3.4));text-shadow:none}
+:root[data-myth] .app.idle .flipclock{--w:min(66cqw,calc(52vh*var(--rat,3.4)))}
+:root[data-myth] .app.alerting .flipclock{--w:min(44cqw,calc(30vh*var(--rat,3.4)))}
+:root[data-myth] .flipclock > *{display:none}
+:root[data-myth] .stack{align-items:center}
+:root[data-myth] .glance{background:none}
+:root[data-myth] .when{color:var(--text);text-shadow:0 0 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.9)}
+:root[data-scene="leviathan"] .stack .when{order:-1;margin:0 0 clamp(8px,2.6vh,16px)}   /* up among the stars: the village needs the room below */
+:root[data-scene="leviathan"] .clockblock{margin-top:-15vh}
+:root[data-scene="leviathan"] .app.idle .clockblock{margin-top:-8vh}
+:root[data-scene="leviathan"] .glance .g .bar{height:8px;background:repeating-linear-gradient(104deg,rgba(236,229,208,.30) 0 1px,transparent 1px 6px)}   /* a tally of cuts, inked as the time goes */
+:root[data-scene="leviathan"] .glance .g .bar i{height:8px;border-radius:0;background:repeating-linear-gradient(104deg,var(--sand) 0 2.4px,transparent 2.4px 6px)}
+:root[data-myth] :is(.nt,.nudge-t,.nudge-k b,.na .ok,.nudge-a .ok){color:var(--text)}
+:root[data-myth] :is(.nk,.nudge-k){color:var(--accent)}
+:root[data-myth] :is(.nc,.nudge-c,.na button:not(.ok),.nudge-a button:not(.ok)){color:var(--sub)}
+:root[data-myth] :is(.nk::before,.nudge-k i,.pill i){background:var(--sand)}
+:root[data-myth] .nudge{position:relative;z-index:1}
+:root[data-myth] .note .bub{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 34%,transparent),0 24px 70px rgba(0,0,0,.6)}
+:root[data-scene="urushi"] .note .bub{background:rgba(16,6,3,.88)}
+:root[data-scene="leviathan"] .note .bub{background:rgba(6,6,5,.94)}
+:root[data-myth] .when .cd:not(:empty)::before{content:"· in "}
+:root[data-myth] .nudge-a [data-n="dismiss"]{color:var(--text)}
+:root[data-myth] .g .k{color:var(--sub)}
+:root[data-myth] .g .bar i{background:var(--sand)}
+:root[data-myth] .perch{border-top-color:var(--hair)}
+:root[data-scene="nimbus"]{--f-ui:"Macondo",cursive;--f-num:"Macondo",cursive;--f-flip:"Macondo",cursive;--text:#fbf8df;--sub:#c3dfe0;--muted:#94b3d4;--faint:#2c3594;--hair:rgba(195,223,224,.24);--sel:rgba(195,223,224,.10);--accent:#ffc861;--sand:#ffc861;--teal:#8fe6cc}
+:root[data-scene="nimbus"] .flipclock{--w:min(76cqw,calc(42vh*var(--rat,3.4)))}
+:root[data-scene="nimbus"] .app.idle .flipclock{--w:min(58cqw,calc(42vh*var(--rat,3.4)))}
+:root[data-scene="nimbus"] .clockblock{margin-top:-26vh}
+:root[data-scene="nimbus"] .app.idle .clockblock{margin-top:-21vh}   /* the hill walks underneath */
+:root[data-scene="nimbus"] .when{text-shadow:none}
+:root[data-scene="nimbus"] .g{border-bottom-color:transparent}
+:root[data-scene="nimbus"] .g .bar{height:5px;border-radius:3px 6px 4px 5px;background:#2c37ac}
+:root[data-scene="nimbus"] .glance .g .bar i{height:5px;border-radius:3px 6px 4px 5px}
+:root[data-scene="nimbus"] .note .bub{background:rgba(24,20,112,.95)}
+:root[data-scene="nimbus"] #catLayer{filter:brightness(1.05) sepia(.12)}
+:root[data-scene="urushi"] .when{text-shadow:none;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(94deg,#dcb571 0 12%,#c49a56 20%,#d9b069 30% 62%,#c79d59 72%,#d9b069 86%)}   /* the dust did not take evenly */
+:root[data-scene="urushi"] .g{border-bottom-color:transparent}
+:root[data-scene="urushi"] .g .bar{height:4px;border-radius:2px;background:#5a130b}   /* red lacquer, and the gold taken as far as the day has */
+:root[data-scene="urushi"] .glance .g .bar i{height:4px;border-radius:2px;background:radial-gradient(circle,rgba(90,19,11,.8) .6px,transparent .9px) 0 0/7px 3px,radial-gradient(circle,rgba(90,19,11,.7) .5px,transparent .9px) 3px 1px/11px 4px,linear-gradient(90deg,#e3bd78,#c1924c 40%,#e0b86f)}
+:root[data-scene="urushi"] #catLayer{filter:brightness(.70) sepia(1) saturate(1.45) hue-rotate(-4deg)}
+:root[data-scene="leviathan"] #catLayer{filter:brightness(.86) sepia(.32)}
+:root[data-scene="urushi"]{--f-ui:"Zen Antique",serif;--f-num:"Zen Antique",serif;--f-flip:"Zen Antique",serif;--text:#dcb877;--sub:#b3a06c;--muted:#8d8059;--faint:#26201a;--hair:rgba(200,160,95,.16);--sel:rgba(200,160,95,.08);--accent:#d9ab5c;--sand:#d9ab5c;--teal:#a9bfb0;--rose:#c8371c}
+:root[data-scene="leviathan"]{--f-ui:"IM Fell Double Pica",serif;--f-num:"IM Fell Double Pica",serif;--f-flip:"IM Fell Double Pica",serif;--text:#ece5d2;--sub:#bdb5a0;--muted:#958d79;--faint:#2b2820;--hair:rgba(236,229,208,.16);--sel:rgba(236,229,208,.07);--accent:#f0b43a;--sand:#f0b43a;--teal:#ece5d2}
 @media (max-aspect-ratio:1/1){
   .mode{display:none}
   .home,.cols,.claude{grid-template-columns:minmax(0,1fr)}
@@ -581,6 +634,7 @@ body:has(.app.alerting) #fauna{opacity:.4}
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="myth" aria-hidden="true"></canvas>
 <div id="media" aria-hidden="true"><video muted loop playsinline hidden></video><img alt="" hidden></div>
 <canvas id="fauna" aria-hidden="true"></canvas>
 <canvas id="catLayer" aria-hidden="true"></canvas>
@@ -749,6 +803,12 @@ body:has(.app.alerting) #fauna{opacity:.4}
       <button class="sw" type="button" data-scene="grove"><i></i>Grove</button>
       <button class="sw" type="button" data-scene="window"><i></i>Window</button>
     </div>
+    <h3>Mythic</h3>
+    <div class="swatches">
+      <button class="sw" type="button" data-scene="nimbus"><i></i>Nimbus</button>
+      <button class="sw" type="button" data-scene="urushi"><i></i>Urushi</button>
+      <button class="sw" type="button" data-scene="leviathan"><i></i>Leviathan</button>
+    </div>
     <button class="rowt" type="button" id="animalsBtn" aria-pressed="true">Animals<span class="switch"></span></button>
     <button class="rowt" type="button" id="nightBtn" aria-pressed="false">Night mode<span class="switch"></span></button>
     <button class="rowt" type="button" id="athanBtn">Preview athan<span style="color:var(--sand);font-size:11px">▶</span></button>
@@ -793,6 +853,7 @@ body:has(.app.alerting) #fauna{opacity:.4}
   </div>
 </div>
 
+<script src="myth.js"></script>
 <script>
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
@@ -1650,7 +1711,8 @@ const sky = (() => {
 
 /* ================= state ================= */
 const PAGES = ['home', 'tasks', 'calendar', 'machines', 'claude', 'buddy'];
-const SCENE_NAMES = ['sunrise', 'cloudsea', 'storm', 'moonlit', 'lanterns', 'koi', 'rain', 'lumiere', 'orbit', 'off', 'tide', 'grove', 'window'];
+const SCENE_NAMES = ['sunrise', 'cloudsea', 'storm', 'moonlit', 'lanterns', 'koi', 'rain', 'lumiere', 'orbit', 'off', 'tide', 'grove', 'window', 'nimbus', 'urushi', 'leviathan'];
+const MYTHIC = ['nimbus', 'urushi', 'leviathan'];   // drawn whole, clock included, by myth.js
 const RETRO = ['tide', 'grove', 'window'];
 const savedScene = store.get('ss-scene2') === 'phosphor' ? 'window' : store.get('ss-scene2');   // Phosphor became Window
 let scene = SCENE_NAMES.includes(savedScene) ? savedScene : 'cloudsea';
@@ -2662,9 +2724,12 @@ const media = (() => {
   };
 })();
 
+const myth = window.Myth ? Myth($('#myth')) : null;
 function setScene(k, instant) {
-  const retro = RETRO.includes(k), apply = () => {
+  const retro = RETRO.includes(k), mythic = MYTHIC.includes(k) && myth, apply = () => {
     scene = k;
+    if (mythic) root.dataset.myth = ''; else delete root.dataset.myth;
+    myth?.use(mythic ? k : null, () => delete root.dataset.myth);   // if it cannot be drawn, the plain clock is still there
     if (retro) root.dataset.retro = ''; else delete root.dataset.retro;
     sky?.grid(retro ? PX_ROWS : 0); fauna.pixel(retro ? PX_ROWS * 3 : 0);   // the cat is line art: a finer grid keeps its strokes whole
     if (document.fonts) document.fonts.ready.then(fitPages);
@@ -2674,7 +2739,7 @@ function setScene(k, instant) {
   $$('.menu [data-scene]').forEach(b => b.classList.toggle('on', b.dataset.scene === k));
   store.set('ss-scene2', k);
   if (instant || !sky) { apply(); return; }
-  sky.c.style.opacity = 0;
+  sky.c.style.opacity = 0; if (myth) myth.kit.canvas.style.opacity = 0;
   setTimeout(() => { apply(); sky.c.style.opacity = 1; }, 450);
 }
 $$('.menu [data-scene]').forEach(b => b.addEventListener('click', () => setScene(b.dataset.scene)));
@@ -5013,6 +5078,20 @@ void main(){
 })();
 if (buddy.debug) window.__buddy = buddy.debug;   // ?buddydebug: lets a test drive it
 
+document.addEventListener('pointerdown', e => { if (myth && 'myth' in root.dataset && PAGES[pageIndex] === 'home') myth.tap(e.clientX, e.clientY); }, { passive: true });   // Leviathan's dots scatter from a finger
+// a mythic scene draws the time itself: it needs to know where the clock's empty box is, what to write in it, and what part of the day it is
+let mythRatio = 0;
+function mythFrame(dt) {
+  const now = new Date(), nx = new Date(now.getTime() + 60000), four = d => pad(d.getHours()) + pad(d.getMinutes());
+  const r = myth.ratio(); if (r && r !== mythRatio) { mythRatio = r; root.style.setProperty('--rat', r.toFixed(3)); fitPages(); }
+  const st = lastPrayer, i = st ? st.list.findIndex(p => p.time > now) : -1, key = !st ? 'isha' : i < 0 ? 'isha' : i === 0 ? 'isha' : st.list[i - 1].k;
+  const from = st && i > 0 ? st.list[i - 1].time : null, to = st && i > 0 ? st.list[i].time : null;
+  const pr = idleUI ? null : $('.glance').getBoundingClientRect();
+  myth.frame(reduce ? dt * .05 : dt, { dim, time: four(now), next: four(nx), box: $('#clock').getBoundingClientRect(), alpha: +getComputedStyle($('.clockblock')).opacity * +getComputedStyle($('#clock')).opacity,
+    panel: pr && pr.width ? { left: pr.left + 48, top: pr.top + 40, width: pr.width - 96, height: pr.height - 80 } : null,
+    calm: $('#nudge').hidden ? null : $('#nudge').getBoundingClientRect(),
+    day: { key, next: i >= 0 && st ? st.list[i].k : 'fajr', p: from ? clamp((now - from) / (to - from), 0, 1) : 0 } });
+}
 let t = 0, last = performance.now(), dim = 0;
 function frame(now) {
   if (resting) { last = now; media.frame(dim, true); return setTimeout(() => requestAnimationFrame(frame), 1000); }
@@ -5020,7 +5099,9 @@ function frame(now) {
   t += dt * (reduce ? .05 : 1);
   dim += ((PAGES[pageIndex] === 'home' ? 0 : 1) - dim) * Math.min(1, dt * 3);
   const fx = fauna.fx(scene, t);
-  if (sky && PAGES[pageIndex] !== 'buddy') sky.draw(scene, t, dim, fx);   // the buddy page is opaque
+  if (PAGES[pageIndex] !== 'buddy') {   // the buddy page is opaque
+    if (myth && 'myth' in root.dataset) mythFrame(dt); else if (sky) sky.draw(scene, t, dim, fx);
+  }
   media.frame(dim, false);
   if (PAGES[pageIndex] === 'claude') drawCrab(t);
   if (PAGES[pageIndex] === 'buddy') buddy.frame(t, dt); else buddy.away();
