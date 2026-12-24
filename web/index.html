@@ -181,8 +181,8 @@ body{font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .sw[data-scene="tsuyu"] i{background:linear-gradient(#3f8350 0 20%,#1d4a38 20% 24%,transparent 24%),radial-gradient(circle at 50% 78%,#ea4a2c 0 9%,transparent 10%),linear-gradient(transparent 58%,#8fe0cc 58% 86%,transparent 86%) 50% 0/46% 100% no-repeat,linear-gradient(transparent 34%,rgba(196,230,220,.5) 34% 86%,transparent 86%) 50% 0/46% 100% no-repeat,#17403f}
 .sw[data-scene="lullaby"] i{background:linear-gradient(#f3ead6,#f3ead6) 30% 26%/18% 18% no-repeat,linear-gradient(#f3ead6,#f3ead6) 52% 26%/18% 18% no-repeat,linear-gradient(#f3ead6,#f3ead6) 74% 26%/18% 18% no-repeat,linear-gradient(#ffd98f,#ffd98f) 36% 84%/10% 10% no-repeat,linear-gradient(#7a4c40,#7a4c40) 56% 84%/30% 10% no-repeat,linear-gradient(#0c1230 0 40%,#283259 40% 58%,#565073 58% 66%,#070b20 66%)}
 .sw[data-scene="nimbus"] i{background:radial-gradient(circle at 66% 30%,#fbf0b2 0 15%,transparent 16%),radial-gradient(circle at 30% 92%,#d3f3d0 0 34%,transparent 35%),radial-gradient(circle at 74% 98%,#8fe0c8 0 32%,transparent 33%),#2c5fd6}
-.sw[data-scene="urushi"] i{background:radial-gradient(circle at 50% 36%,#c8371c 0 9%,transparent 10%),radial-gradient(circle at 78% 100%,#0a0706 0 12%,#dbab5c 13% 17%,#0a0706 18% 28%,#dbab5c 29% 33%,transparent 34%),#0a0706}
-.sw[data-scene="leviathan"] i{background:radial-gradient(circle at 60% 40%,#f0b43a 0 5%,transparent 6%),radial-gradient(ellipse 44% 20% at 50% 62%,#ece5d2 0 80%,transparent 82%),repeating-linear-gradient(176deg,#050505 0 4px,#8f897a 4px 5px)}
+.sw[data-scene="urushi"] i{background:radial-gradient(ellipse 13% 22% at 34% 66%,#fbf1de 0 96%,transparent),radial-gradient(circle at 72% 40%,#f6cf7c 0 21%,transparent 23%),radial-gradient(ellipse 60% 34% at 24% 104%,#27375c 0 88%,#e7b65a 90% 98%,transparent),radial-gradient(ellipse 60% 34% at 84% 106%,#22304f 0 88%,#e7b65a 90% 98%,transparent),linear-gradient(#5a1a2a,#a63a34)}
+.sw[data-scene="leviathan"] i{background:linear-gradient(transparent 74%,#2f7f96 75%),linear-gradient(#ffd56e,#ffd56e) 46% 40%/7% 10% no-repeat,radial-gradient(ellipse 22% 8% at 46% 54%,#7fae62 0 96%,transparent),radial-gradient(ellipse 42% 24% at 52% 72%,#4a78a8 0 96%,transparent),linear-gradient(#1d3a63,#3d7c97)}
 .sw[data-scene="tide"] i{border-radius:0;background:linear-gradient(180deg,#1a1030 0 18%,#4a2050 18% 34%,#b04a68 34% 48%,#ff9a6a 48% 58%,#3a1c46 58% 70%,#ffcf8a 70% 74%,#241434 74% 100%)}
 .sw[data-scene="window"] i{border-radius:0;background:linear-gradient(90deg,#4a4630 0 16%,transparent 16% 86%,#433c2c 86%),linear-gradient(-4deg,transparent 54%,#000 54% 56%,#6b5540 56% 66%,#000 66% 68%,transparent 68%),linear-gradient(3deg,transparent 28%,#000 28% 30%,#6b5540 30% 40%,#000 40% 42%,transparent 42%),linear-gradient(180deg,#1a1d1d 0 40%,#c25a1a 40% 44%,#111414 44% 80%,#2a2016 80%)}
 .sw[data-scene="grove"] i{border-radius:0;background:linear-gradient(90deg,transparent 0 30%,#06100e 30% 42%,transparent 42% 62%,#06100e 62% 80%,transparent 80%) 0 100%/100% 55% no-repeat,radial-gradient(circle at 30% 30%,#dcebc8 0 12%,transparent 13%),linear-gradient(180deg,#081022 0 50%,#163a3c 50% 75%,#0b1a18 75%)}
@@ -580,19 +580,12 @@ body:has(.app.alerting) #fauna{opacity:.4}
 :root[data-myth] .stack{align-items:center}
 :root[data-myth] .glance{background:none}
 :root[data-myth] .when{color:var(--text);text-shadow:0 0 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.9)}
-:root[data-scene="leviathan"] .stack .when{order:-1;margin:0 0 clamp(8px,2.6vh,16px)}   /* up among the stars: the village needs the room below */
-:root[data-scene="leviathan"] .clockblock{margin-top:-15vh}
-:root[data-scene="leviathan"] .app.idle .clockblock{margin-top:-8vh}
-:root[data-scene="leviathan"] .glance .g .bar{height:8px;background:repeating-linear-gradient(104deg,rgba(236,229,208,.30) 0 1px,transparent 1px 6px)}   /* a tally of cuts, inked as the time goes */
-:root[data-scene="leviathan"] .glance .g .bar i{height:8px;border-radius:0;background:repeating-linear-gradient(104deg,var(--sand) 0 2.4px,transparent 2.4px 6px)}
 :root[data-myth] :is(.nt,.nudge-t,.nudge-k b,.na .ok,.nudge-a .ok){color:var(--text)}
 :root[data-myth] :is(.nk,.nudge-k){color:var(--accent)}
 :root[data-myth] :is(.nc,.nudge-c,.na button:not(.ok),.nudge-a button:not(.ok)){color:var(--sub)}
 :root[data-myth] :is(.nk::before,.nudge-k i,.pill i){background:var(--sand)}
 :root[data-myth] .nudge{position:relative;z-index:1}
 :root[data-myth] .note .bub{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 34%,transparent),0 24px 70px rgba(0,0,0,.6)}
-:root[data-scene="urushi"] .note .bub{background:rgba(16,6,3,.88)}
-:root[data-scene="leviathan"] .note .bub{background:rgba(6,6,5,.94)}
 :root[data-myth] .when .cd:not(:empty)::before{content:"· in "}
 :root[data-myth] .nudge-a [data-n="dismiss"]{color:var(--text)}
 :root[data-myth] .g .k{color:var(--sub)}
@@ -608,6 +601,19 @@ body:has(.app.alerting) #fauna{opacity:.4}
 :root[data-scene="nimbus"] .g .bar{height:5px;border-radius:3px 6px 4px 5px;background:#2c37ac}
 :root[data-scene="nimbus"] .glance .g .bar i{height:5px;border-radius:3px 6px 4px 5px}
 :root[data-scene="nimbus"] .note .bub{background:rgba(24,20,112,.95)}
+:root[data-scene="urushi"]{--f-ui:"Zen Antique",serif;--f-num:"Zen Antique",serif;--f-flip:"Zen Antique",serif;--text:#fff1d8;--sub:#f3cfae;--muted:#dba58c;--faint:#6b2430;--hair:rgba(255,226,190,.22);--sel:rgba(255,226,190,.12);--accent:#f6cf7c;--sand:#f6cf7c;--teal:#f3cfae;--rose:#ffb08a}
+:root[data-scene="urushi"] .clockblock{margin-top:-18vh}
+  :root[data-scene="urushi"] .app.idle .clockblock{margin-top:-9vh}
+:root[data-scene="leviathan"]{--f-ui:"Aref Ruqaa",serif;--f-num:"Aref Ruqaa",serif;--f-flip:"Aref Ruqaa",serif;--text:#fff5dd;--sub:#cfe2e0;--muted:#9dbfc6;--faint:#28506c;--hair:rgba(220,240,240,.20);--sel:rgba(220,240,240,.11);--accent:#ffd98a;--sand:#ffd98a;--teal:#a9dcd4;--rose:#ff9a7c}
+:root[data-scene="leviathan"] .stack .when{order:-1;margin:0 0 clamp(6px,2vh,12px)}   /* up in the sky: the village needs the room below */
+:root[data-scene="leviathan"] .clockblock{margin-top:-22vh}
+:root[data-scene="leviathan"] .app.idle .clockblock{margin-top:-14.5vh}
+:root:is([data-scene="urushi"],[data-scene="leviathan"]) .when{text-shadow:0 1px 5px rgba(30,16,40,.55)}
+:root:is([data-scene="urushi"],[data-scene="leviathan"]) .g{border-bottom-color:transparent}
+:root:is([data-scene="urushi"],[data-scene="leviathan"]) .g .bar{height:4px;border-radius:4px;background:rgba(20,16,40,.35)}
+:root:is([data-scene="urushi"],[data-scene="leviathan"]) .glance .g .bar i{height:4px;border-radius:4px}
+:root[data-scene="urushi"] .note .bub{background:rgba(74,20,34,.95)}
+:root[data-scene="leviathan"] .note .bub{background:rgba(22,46,80,.95)}
 :root[data-scene="suigetsu"]{--f-ui:"Yuji Syuku",serif;--f-num:"Yuji Syuku",serif;--text:#f6edd0;--sub:#b9c8c6;--muted:#7f9aa0;--faint:#1c3440;--hair:rgba(185,200,198,.18);--sel:rgba(185,200,198,.09);--accent:#e8d9a8;--sand:#e8d9a8;--teal:#7fb8a4;--rose:#e0604a}
 :root[data-scene="suigetsu"] .clockblock{margin-top:-13vh}
 :root[data-scene="suigetsu"] .when{font-family:var(--f-ui);text-shadow:0 0 4px rgba(8,18,48,.9),0 1px 6px rgba(8,18,48,.9),0 0 18px rgba(8,18,48,.8)}
@@ -648,14 +654,6 @@ body:has(.app.alerting) #fauna{opacity:.4}
   :root[data-scene="lullaby"] .when,:root[data-scene="lullaby"] .app.idle .when{transform:none}
 }
 :root[data-scene="nimbus"] #catLayer{filter:brightness(1.05) sepia(.12)}
-:root[data-scene="urushi"] .when{text-shadow:none;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(94deg,#dcb571 0 12%,#c49a56 20%,#d9b069 30% 62%,#c79d59 72%,#d9b069 86%)}   /* the dust did not take evenly */
-:root[data-scene="urushi"] .g{border-bottom-color:transparent}
-:root[data-scene="urushi"] .g .bar{height:4px;border-radius:2px;background:#5a130b}   /* red lacquer, and the gold taken as far as the day has */
-:root[data-scene="urushi"] .glance .g .bar i{height:4px;border-radius:2px;background:radial-gradient(circle,rgba(90,19,11,.8) .6px,transparent .9px) 0 0/7px 3px,radial-gradient(circle,rgba(90,19,11,.7) .5px,transparent .9px) 3px 1px/11px 4px,linear-gradient(90deg,#e3bd78,#c1924c 40%,#e0b86f)}
-:root[data-scene="urushi"] #catLayer{filter:brightness(.70) sepia(1) saturate(1.45) hue-rotate(-4deg)}
-:root[data-scene="leviathan"] #catLayer{filter:brightness(.86) sepia(.32)}
-:root[data-scene="urushi"]{--f-ui:"Zen Antique",serif;--f-num:"Zen Antique",serif;--f-flip:"Zen Antique",serif;--text:#dcb877;--sub:#b3a06c;--muted:#8d8059;--faint:#26201a;--hair:rgba(200,160,95,.16);--sel:rgba(200,160,95,.08);--accent:#d9ab5c;--sand:#d9ab5c;--teal:#a9bfb0;--rose:#c8371c}
-:root[data-scene="leviathan"]{--f-ui:"IM Fell Double Pica",serif;--f-num:"IM Fell Double Pica",serif;--f-flip:"IM Fell Double Pica",serif;--text:#ece5d2;--sub:#bdb5a0;--muted:#958d79;--faint:#2b2820;--hair:rgba(236,229,208,.16);--sel:rgba(236,229,208,.07);--accent:#f0b43a;--sand:#f0b43a;--teal:#ece5d2}
 @media (max-aspect-ratio:1/1){
   .app{grid-template-columns:minmax(0,1fr)}   /* or a wide row pushes the page past the edge */
   .mode{display:none}
