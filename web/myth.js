@@ -206,7 +206,7 @@ function prepare(theme, s) {
 
 /* ---------- running a theme ---------- */
 const THEMES = window.Myth.themes = window.Myth.themes || {};
-let cur = null, ready = false, token = 0, scale = 1.5, slow = 0, lastDraw = 0, T = 0, wait = 0;
+let cur = null, ready = false, dead = false, giveUp = null, token = 0, scale = 1.5, slow = 0, lastDraw = 0, T = 0, wait = 0;
 const tap = [0, 0, -99, 0];
 let calm = [0, 0, 0, 0];
 let pan = null, pk = 0;   // the side panel, eased: it grows with its rows and fades with the idle layout
@@ -215,12 +215,15 @@ function resize() {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 }
 addEventListener('resize', resize);
+canvas.addEventListener('webglcontextlost', () => { console.warn('myth context lost'); dead = true; cur = null; ready = false; canvas.style.opacity = 0; giveUp?.(); });
 return {
   names: () => Object.keys(THEMES), kit,
   ratio: () => clock.width,
   use(name, fail) {
     const my = ++token; cur = null; ready = false; canvas.style.opacity = 0;
     const th = THEMES[name]; if (!th) return;
+    if (dead) return fail?.();
+    giveUp = fail;
     const go = () => {
       if (my !== token) return;
       resize(); clock.shown = null; clock.job = null; layout(th);
@@ -240,7 +243,7 @@ return {
     if (now - lastDraw < 12) return;                    // a 120 Hz screen gets every other frame
     if (o.dim > .97 && now - lastDraw < 30) return;     // behind another page, half of that again
     const gap = now - lastDraw; lastDraw = now;
-    if (o.dim < .5 && gap < 200) { slow += (gap - slow) * .03; if (slow > 24 && scale > 1 && T > 6) { scale -= .25; slow = 14; resize(); } }   // a hot phone: fewer pixels rather than dropped frames
+    if (o.dim < .5 && gap < 200) { slow += (gap - slow) * .03; if (slow > 24 && scale > .75 && T > 3) { scale -= .25; slow = 14; resize(); } }   // a hot phone: fewer pixels rather than dropped frames
     setTime(cur, o.time, T); prepare(cur, o.next);
     const s = canvas.height / innerHeight, b = o.box, W = clock.width, since = T - clock.turnAt;
     const h = b.width / W, morph = [0, 1, 2, 3].map(i => clock.changed[i] ? smooth(0, 1, (since - (3 - i) * (cur.stagger ?? .22)) / (cur.morphTime || 1.6)) : 1);
@@ -287,8 +290,8 @@ void main(){
     ember=uFeel.z*smoothstep(26.,8.,length((u-vec2(1810.,458.))*vec2(1.,1.9)));
     q=vec2(u.x/2400.,1.-u.y/1100.);if(uOnly>0.&&(u.x>430.||u.y>300.||(u.x<212.&&u.y<214.+(212.-u.x)*.16)))discard;}
   vec2 px=q*uAt.zw/uRes.y;
-  q+=(vec2(noise(px*34.+beat*7.1),noise(px*34.+40.+beat*3.7))-.5)*.0032*uRes.y/uAt.zw;                          /* redrawn five times a second, as a hand would */
-  q.x+=uSway*(noise(vec2(px.y*9.,uT*.25))-.5);
+  q+=vec2(sin(px.y*97.+beat*7.1+2.*sin(px.x*61.+beat)),sin(px.x*89.+beat*3.7+2.*sin(px.y*71.+beat)))*.0010*uRes.y/uAt.zw;                          /* redrawn five times a second, as a hand would */
+  if(uSway!=0.)q.x+=uSway*(noise(vec2(px.y*9.,uT*.25))-.5);
   if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)discard;
   vec4 t=textureGrad(uP,vec2(uCut.x+q.x*uCut.z,uCut.y+(1.-q.y)*uCut.w),dFdx(v)*uCut.zw*(1.+uLeg.z),dFdy(v)*uCut.zw*(1.+uLeg.z));if(t.a<.004)discard;
   vec3 m=t.rgb/t.a,c=c0;c=mix(c,c1,smoothstep(.2,.8,m.r));c=mix(c,c2,smoothstep(.2,.8,m.g));c=mix(c,c4,smoothstep(.2,.8,min(m.r,m.g)));c=mix(c,c3,smoothstep(.15,.85,m.b));
@@ -309,9 +312,14 @@ void main(){
   vec2 id=floor(w*26.),h=hash2(id);if(uStar>.02&&hash(id+7.)>.955){vec2 d=fract(w*26.)-.2-.6*h;c=mix(c,mix(c,vec3(1.,1.,.88),.8*uStar),smoothstep(.075,.05,length(d*vec2(1.,1.3))));}
   o=vec4(c,1.);}`;
   const FIG = `
-out vec4 o;uniform vec3 cL,cS,cI;uniform vec4 uPath[112];uniform vec4 uXs;
+out vec4 o;uniform vec3 cL,cS,cI;
+#ifdef WRITE
+uniform vec4 uPath[112];uniform vec4 uXs;
+#endif
 /* how far along the pen's way this point lies */
+#ifdef WRITE
 float along(vec2 q){int j=q.x<.5*(uXs.x+uXs.y)?0:q.x<.5*(uXs.y+uXs.z)?1:q.x<.5*(uXs.z+uXs.w)?2:3;float best=9.,at=0.;for(int i=0;i<27;i++){vec4 a=uPath[j*28+i],b=uPath[j*28+i+1];if(b.w<.5)continue;vec2 e=b.xy-a.xy,w=q-a.xy;float h=clamp(dot(w,e)/max(dot(e,e),1e-6),0.,1.),d=length(w-e*h);if(d<best){best=d;at=mix(a.z,b.z,h);}}return at;}
+#endif
 float tooth(vec2 q){return (noise(q*5.)-.5)*.014+(noise(q*24.)-.5)*.008+(noise(q*95.)-.5)*.006*smoothstep(.35,.7,noise(q*6.+8.));}
 void main(){
   vec2 p=gl_FragCoord.xy,q=(p-uBox.xy)/uBox.z;if(abs(q.x)>uSpan.x*.5||abs(q.y)>.95)discard;
@@ -319,12 +327,18 @@ void main(){
   for(int k=0;k<2;k++){
     if(k==0&&m>=1.)continue;
     /* the smoke climbs through the figure: above the front the old one still stands, below it the new one is being drawn, thin first */
-    float front=mix(-.72,.98,smoothstep(.02,.50,m))+.05*sin(q.x*9.+uT)+.07*(noise(q*4.+uT*.3)-.5),s=k==0?smoothstep(.20,-.04,q.y-front):m>=1.?0.:smoothstep(-.10,.015,along(q)-clamp((m-.30)/.66,0.,1.)*1.12+.012*(noise(q*30.)-.5));if(s>=1.)continue;
+    float front=mix(-.72,.98,smoothstep(.02,.50,m))+.05*sin(q.x*9.+uT)+.07*(noise(q*4.+uT*.3)-.5),s=k==0?smoothstep(.20,-.04,q.y-front):m>=1.?0.:
+#ifdef WRITE
+    smoothstep(-.10,.015,along(q)-clamp((m-.30)/.66,0.,1.)*1.12+.012*(noise(q*30.)-.5));
+#else
+    smoothstep(-.42,.02,q.y-front);
+#endif
+if(s>=1.)continue;
     /* going: it drifts off to the left and up, tearing. coming: it gathers out of scraps */
     vec2 u=q+(k==0?vec2(.16,-.12)*s*s+vec2(noise(q*3.+uT*.2)-.5,noise(q*3.+9.)-.5)*.22*s:vec2(noise(q*3.+5.+uT*.2)-.5,noise(q*3.)-.5)*.10*s*s);
-    vec2 uv=vec2(u.x,-u.y)/uSpan+.5,ub=vec2(0.);float n=noise(u*5.5+float(k)*9.)*.88+noise(u*15.)*.12;
-    float gone=k==0?s*(.03+.13*n):s*(.095+.02*n),d=(k==0?texture(uA,uv).r:texture(uB,uv).r)+gone+tooth(u)*(1.+3.*s);
-    float ia=(k==0?texture(uA,uv).r:texture(uB,uv).r);
+    vec2 uv=vec2(u.x,-u.y)/uSpan+.5;float ia=(k==0?texture(uA,uv).r:texture(uB,uv).r);if(ia>.035)continue;       /* most of the sky ends here */
+    float n=noise(u*5.5+float(k)*9.)*.88+noise(u*15.)*.12;
+    float gone=k==0?s*(.03+.13*n):s*(.095+.02*n),d=ia+gone+tooth(u)*(1.+3.*s);
     float a=smoothstep(.0032,-.0032,d);if(a<=0.)continue;
     /* two tones, as in the clouds: the foot stands in the shade, and the brush that put it there was nearly dry */
     float hair=noise(vec2(u.x*58.+u.y*9.,u.y*3.4+7.)),lump=noise(u*vec2(4.6,3.2)+2.),sh=smoothstep(.0,.03,-u.y-.09+(hair-.5)*.22+(noise(vec2(u.x*140.,u.y*6.))-.5)*.12+(lump-.5)*.52);
@@ -658,13 +672,15 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
     digits(k, d, s) { write(s, k.xs); },
     colon(x, cx, cy, h) { x.fillStyle = '#fff'; for (const [dy, r, a] of [[-.15, .066, .4], [.17, .074, -.3]]) { x.beginPath(); x.ellipse(cx + dy * 8, cy + dy * h, r * h * 1.12, r * h * .92, a, 0, TAU); x.fill(); } },
     async init(k) {
-      const g = k.gl; P = k.program(VS, FS); sky = k.quad(SKY); fig = k.quad(FIG); breath = k.quad(BREATH); veil = k.quad(VEIL); flat = k.quad(FLAT); if (!P || !sky || !fig || !breath || !veil || !flat) throw new Error('nimbus');
+      const g = k.gl; P = k.program(VS, FS); sky = k.quad(SKY); fig = k.quad('\n#define WRITE\n' + FIG) || k.quad(FIG); breath = k.quad(BREATH); veil = k.quad(VEIL); flat = k.quad(FLAT); if (!P || !sky || !fig || !breath || !veil || !flat) throw new Error('nimbus');
       quad = k.mesh([['a', 2]], new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]));
       const load = c => { const t = k.tex(0, 0, { mip: true }); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.generateMipmap(g.TEXTURE_2D); return t; };
-      // painted a patch at a time, with a breath between, so that the page never stands still
-      const paint = async job => { let s; while (!(s = job.next()).done) await new Promise(go => setTimeout(go, 0)); return load(s.value); };
-      tC = await paint(heavens()); tH = await paint(hill()); tL = load(leg()); tM = load(moon()); tB = await paint(bank());
+      // the pictures were painted beforehand (see paint below): on an old phone the painting alone took far too long
+      const pic = async n => { const i = new Image(); i.src = 'nimbus/' + n + '.webp'; await i.decode(); return i; };
+      for (const [n, set] of [['clouds', t => tC = t], ['hill', t => tH = t], ['leg', t => tL = t], ['moon', t => tM = t], ['bank', t => tB = t]]) { set(load(await pic(n))); await new Promise(go => setTimeout(go, 30)); }
     },
+    // run by hand after changing a drawing; its canvases are saved as web/nimbus/*.webp
+    paint() { const all = g => { let s; while (!(s = g.next()).done); return s.value; }; return { clouds: all(heavens()), hill: all(hill()), leg: leg(), moon: moon(), bank: all(bank()) }; },
     enter() { C = null; puffs = []; stepAt = 0; idleAt = 0; },
     frame(k, f) {
       const t = f.t, h = f.H, A = f.W / h, pk = k.smooth(0, 1, f.pk), want = DAY[f.day.key] || DAY.isha, nxt = DAY[f.day.next] || want, near = f.day.p > .85 ? (f.day.p - .85) / .15 * .5 : 0;
@@ -717,7 +733,9 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
       put(tH, hx, hy + heave - .1 * S, BW / 1000 * S, BH / 1000 * S, cols, { bend: bend || .0001, haze: hz1, feel, nod, dip, eye: [158 / BW, 1 - 304 / BH, .0245, lid ? 1 : .09], look });
       const lag = fell > .45 ? Math.exp(-(fell - .45) * 1.1) * Math.sin((fell - .45) * 4.2) : 0;
       put(tM, mx + (.011 * Math.sin(step - 1.6) + .006) * S - .129 * S - .0025 * jolt * S, my - .129 * S, .258 * S, .258 * S, [C.crat, C.moon], { turn: -.24 * Math.sin(step - 1.6) - .06 * lag });
+      g.enable(g.SCISSOR_TEST); g.scissor(Math.max(0, Math.floor((hx - .03 * S) * h)), Math.floor((Y(310) - .02 * S) * h), Math.ceil(.50 * S * h), Math.ceil(.50 * S * h));
       put(tH, hx, hy + heave - .1 * S, BW / 1000 * S, BH / 1000 * S, cols, { bend: bend || .0001, haze: hz1, feel, nod, dip, only: 1, eye: [158 / BW, 1 - 304 / BH, .0245, lid ? 1 : .09], look });
+      g.disable(g.SCISSOR_TEST);
       const near_ = pk < .5; if (near_) { collar(588, 0, 0); collar(1640, 2.8, 0); } stride(588, 0, 0); stride(1640, 2.8, 0); if (near_) { collar(588, 0, 1); collar(1640, 2.8, 1); }
       [[996, .098, 0, 0], [1066, .072, 2.1, 0], [1132, .092, 4, 1], [1468, .080, 5.2, 0]].forEach(([u, s, o, flip]) => { const c = since > .5 + o * .22 && since < 5.5 + o * .3 || Math.sin(t * .21 + o * 2.3) > .72 ? 1 : 0, z = s * S, hop = -.004 * jolt * S, nib = c ? 0 : .03 * Math.sin(t * 2.6 + o) * (Math.sin(t * .37 + o) > 0 ? 1 : 0); put(tC, X(u) - z / 2, Y(ridge(u) + 9 + sag(u)) - z * .175 + hop, z, z, [C.ink, SKIN, C.bone, C.ink], { cut: flip ? (([a, b, w, v]) => [a + w, b, -w, v])(bit(4 + c)) : bit(4 + c), haze: hz1, turn: flip ? -nib : nib, pivot: [flip ? .4 : .6, .24] }); });
       other(fig, { cL: C.dl, cS: C.ds, cI: C.s1, uPath: PATH, uXs: k.xs });
