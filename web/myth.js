@@ -60,7 +60,7 @@ function program(vs, fs, attribs) {
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('myth link', gl.getProgramInfoLog(p)); return null; }
   const u = {};
   for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i), nm = a.name.replace('[0]', ''); u[nm] = gl.getUniformLocation(p, a.name); }
-  return { p, u };
+  return { p, u, was: {} };
 }
 const quadVAO = gl.createVertexArray(), quadBuf = gl.createBuffer();
 gl.bindVertexArray(quadVAO); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
@@ -106,7 +106,8 @@ const kit = {
     for (const key in vals) {
       const loc = u[key], v = vals[key]; if (!loc) continue;
       if (v instanceof WebGLTexture) bind(loc, v);
-      else if (typeof v === 'number') gl.uniform1f(loc, v);
+      else if (typeof v === 'number') { if (P.was[key] !== v) { P.was[key] = v; gl.uniform1f(loc, v); } }      // a program remembers what it was told: say only what is new
+      else if (!v.n && v.length < 5) { const o = P.was[key]; let same = !!o; for (let i = 0; same && i < v.length; i++) same = o[i] === v[i]; if (!same) { P.was[key] = Array.from(v); gl['uniform' + v.length + 'fv'](loc, v); } }
       else if (v.n) gl['uniform' + v.n + 'fv'](loc, v.v);
       else gl['uniform' + v.length + 'fv'](loc, v);
     }
@@ -131,6 +132,7 @@ const kit = {
 const TW = 1024, TH = 384, DH = 226;               // the field's size, and how tall a digit is in it
 const SPANX = TW / DH, SPANY = TH / DH, INF = 1e20;
 const clock = { a: null, b: null, pitch: .8, shown: null, turnAt: -99, job: null, changed: [0, 0, 0, 0], lay: null };
+kit.span = () => clock.width;   // how wide the whole time is, in digit heights
 const pen = document.createElement('canvas'); pen.width = TW; pen.height = TH;
 const penx = pen.getContext('2d', { willReadFrequently: true });
 // where each digit sits: every digit gets the same room, so nothing shifts when the minute turns
@@ -209,7 +211,7 @@ function prepare(theme, s) {
 
 /* ---------- running a theme ---------- */
 const THEMES = window.Myth.themes = window.Myth.themes || {};
-let cur = null, ready = false, dead = false, giveUp = null, token = 0, scale = 1.5, slow = 0, dropped = 0, raised = -1e9, patience = 90000, lastDraw = 0, T = 0, wait = 0;
+let cur = null, ready = false, dead = false, giveUp = null, token = 0, scale = 1.5, slow = 0, dropped = 0, raised = -1e9, patience = 90000, lastDraw = 0, T = 0, T0 = 0, wait = 0, cap = 1.5, least = .75;   // a theme that is light to draw may ask for a sharper picture (th.sharp)
 const tap = [0, 0, -99, 0];
 let calm = [0, 0, 0, 0];
 let pan = null, pk = 0;   // the side panel, eased: it grows with its rows and fades with the idle layout
@@ -229,7 +231,7 @@ return {
     giveUp = fail;
     const go = () => {
       if (my !== token) return;
-      resize(); clock.shown = null; clock.job = null; layout(th);
+      cap = th.sharp || 1.5; least = th.sharp ? 1 : .75; scale = cap; slow = 14; dropped = 0; raised = -1e9; patience = 90000; T0 = T; resize(); clock.shown = null; clock.job = null; layout(th);
       const start = () => { if (my !== token) return; cur = th; calm = [0, 0, 0, 0]; th.enter?.(kit); wait = 2; }, sorry = e => { console.warn('myth', e); th.making = null; if (my === token) fail?.(); };
       if (th.made) return start();
       try { th.making = th.making || th.init(kit); } catch (e) { return sorry(e); }
@@ -248,8 +250,8 @@ return {
     const gap = now - lastDraw; lastDraw = now;
     if (o.dim < .5 && gap < 200) {
       slow += (Math.min(gap, 50) - slow) * .03;
-      if (slow > 24 && scale > .75 && T > 3) { scale -= .25; slow = 14; if (now - raised < 30000) patience *= 2; dropped = now; resize(); }
-      else if (scale < 1.5 && slow < 18.5 && now - dropped > patience) { scale += .25; slow = 14; raised = dropped = now; resize(); }   // cooled down: try the sharper picture again, less often each time it fails
+      if (slow > 24 && scale > least && T - T0 > 3) { scale -= .25; slow = 14; if (now - raised < 30000) patience *= 2; dropped = now; resize(); }
+      else if (scale < cap && slow < 18.5 && now - dropped > patience) { scale += .25; slow = 14; raised = dropped = now; resize(); }   // cooled down: try the sharper picture again, less often each time it fails
     }   // a hot phone: fewer pixels rather than dropped frames
     setTime(cur, o.time, T); prepare(cur, o.next);
     const s = canvas.height / innerHeight, b = o.box, W = clock.width, since = T - clock.turnAt;
