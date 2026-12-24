@@ -1714,6 +1714,9 @@ const PAGES = ['home', 'tasks', 'calendar', 'machines', 'claude', 'buddy'];
 const SCENE_NAMES = ['sunrise', 'cloudsea', 'storm', 'moonlit', 'lanterns', 'koi', 'rain', 'lumiere', 'orbit', 'off', 'tide', 'grove', 'window', 'nimbus', 'urushi', 'leviathan'];
 const MYTHIC = ['nimbus', 'urushi', 'leviathan'];   // drawn whole, clock included, by myth.js
 const RETRO = ['tide', 'grove', 'window'];
+// a mythic scene that took the page down with it is not opened again by itself: 'ss-myth-try' is set while one starts and taken away once it has run a while
+if (MYTHIC.includes(store.get('ss-scene2')) && (store.get('ss-myth-try') || !store.get('ss-myth-safe'))) store.set('ss-scene2', 'cloudsea');
+store.set('ss-myth-safe', '1'); store.set('ss-myth-try', '');
 const savedScene = store.get('ss-scene2') === 'phosphor' ? 'window' : store.get('ss-scene2');   // Phosphor became Window
 let scene = SCENE_NAMES.includes(savedScene) ? savedScene : 'cloudsea';
 let night = false, pageIndex = 0;
@@ -2729,6 +2732,8 @@ function setScene(k, instant) {
   const retro = RETRO.includes(k), mythic = MYTHIC.includes(k) && myth, apply = () => {
     scene = k;
     if (mythic) root.dataset.myth = ''; else delete root.dataset.myth;
+    clearTimeout(setScene.ok); store.set('ss-myth-try', mythic ? k : '');
+    if (mythic) setScene.ok = setTimeout(() => store.set('ss-myth-try', ''), 15000);
     myth?.use(mythic ? k : null, () => delete root.dataset.myth);   // if it cannot be drawn, the plain clock is still there
     if (retro) root.dataset.retro = ''; else delete root.dataset.retro;
     sky?.grid(retro ? PX_ROWS : 0); fauna.pixel(retro ? PX_ROWS * 3 : 0);   // the cat is line art: a finer grid keeps its strokes whole

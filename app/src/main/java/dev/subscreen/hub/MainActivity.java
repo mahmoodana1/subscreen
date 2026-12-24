@@ -96,6 +96,18 @@ public class MainActivity extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assets.shouldInterceptRequest(request.getUrl());
             }
+
+            // The page's process can die (an old phone out of graphics memory):
+            // start over instead of staying on a black screen.
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                if (view != web) return true;
+                web = null;
+                ((android.view.ViewGroup) view.getParent()).removeView(view);
+                view.destroy();
+                main.postDelayed(() -> { if (!isDestroyed()) recreate(); }, 500);
+                return true;
+            }
         });
         web.addJavascriptInterface(new Bridge(), "Subscreen");
         setContentView(web);
@@ -180,7 +192,7 @@ public class MainActivity extends Activity {
             athan.setVolume(0f, 0f);
             athan.setOnCompletionListener(mp -> {
                 stopAthan();
-                web.evaluateJavascript("window.onAthanEnded && window.onAthanEnded()", null);
+                if (web != null) web.evaluateJavascript("window.onAthanEnded && window.onAthanEnded()", null);
             });
             athan.start();
             final long started = System.currentTimeMillis();
