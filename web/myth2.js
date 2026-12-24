@@ -170,14 +170,15 @@ void main(){vec2 uv=gl_FragCoord.xy/uRes,p=gl_FragCoord.xy/uRes.y,g=slope(uv);ve
   const FISHV = `#version 300 es
 precision highp float;in vec2 a;in vec2 b;out vec2 v;out vec2 w;uniform vec2 uRes,uOff;void main(){v=b;w=(a+uOff);gl_Position=vec4(w*uRes.y/uRes*2.-1.,0.,1.);}`;
   const FISH = WATER + `
-in vec2 v;in vec2 w;out vec4 o;uniform sampler2D uP;uniform vec3 sea,mul;uniform float uDeep,uFlat,uFade;uniform vec4 uCut;uniform float uBlink,uPulse;
+in vec2 v;in vec2 w;out vec4 o;uniform sampler2D uP;uniform vec3 sea,mul;uniform float uDeep,uFlat,uFade;uniform vec4 uCut;uniform float uBlink,uPulse,uBig;
 void main(){vec2 g=slope(gl_FragCoord.xy/uRes);vec2 q=v+g*vec2(.03,.07);if(uPulse!=0.){vec2 z=v*512.-vec2(262.,285.);q-=z/512.*uPulse*exp(-dot(z,z)/5200.);}if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)discard;
   vec4 t=textureGrad(uP,uCut.xy+q*uCut.zw,dFdx(v)*uCut.zw,dFdy(v)*uCut.zw);if(t.a<.01)discard;vec3 c=t.rgb/t.a;if(uBlink>.5){vec2 z=v*512.;float e=min(length(z-vec2(248.,343.)),length(z-vec2(210.7,275.)));c=mix(c,vec3(.62,.74,.27),step(e,12.5));}c*=mul;
+  if(uBig>.5){float y=abs(v.y*2.-1.);c=mix(c,vec3(dot(c,vec3(.33))),.25)*mix(vec3(1.25),vec3(.34,.40,.50),smoothstep(.05,.95,y));float jn=smoothstep(.62,.76,v.x)*smoothstep(.96,.82,v.x),ry=noise(vec2(v.x*5.,(v.y-.5)/(.35+max(0.,v.x-.70)*2.2)*34.));c=mix(c,vec3(.13,.14,.25)*(.60+.95*smoothstep(.3,.75,ry)),jn*.82);}   /* only its back is in the light; its sides go down into the dark */
   c=mix(c,sea,uDeep);float a=t.a*uFade;if(uFlat>0.){c=sea;a*=uFlat;}o=vec4(c*a,a);}`;
   const VEIL = `
 out vec4 o;uniform vec3 cV,cW;void main(){float a=.955*smoothstep(0.,1.,uDim),b=.93*smoothstep(.10,.62,1.-hush(gl_FragCoord.xy)+.30*(noise(gl_FragCoord.xy/uRes.y*vec2(5.,42.))-.5)*step(1.,uCalm.z));o=vec4(cV*a+cW*b*(1.-a),a+b*(1.-a));}`;
   const DAY = paints({
-    isha: { deep: '#0a1626', mid: '#0e1e31', low: '#070f1c', weed: '#15303a', line: '#5f8ea0', moonc: '#f6edd0', crat: '#e2d3a4', ringl: '#9fc3c4', ringd: '#050b16', mul: [.92, .93, .98], leaf: [.55, .66, .72], moon: [1], sh: '#040914' },
+    isha: { deep: '#0e2036', mid: '#142b44', low: '#0a1727', weed: '#15303a', line: '#5f8ea0', moonc: '#f6edd0', crat: '#e2d3a4', ringl: '#9fc3c4', ringd: '#050b16', mul: [.92, .93, .98], leaf: [.55, .66, .72], moon: [1], sh: '#040914' },
     fajr: { deep: '#13263f', mid: '#1c3550', low: '#0d1b30', weed: '#234450', line: '#d9a994', moonc: '#fbe6cf', crat: '#eccbab', ringl: '#e8cdbb', ringd: '#0a1526', mul: [.94, .92, .98], leaf: [.68, .74, .82], moon: [.85], sh: '#081222' },
     sunrise: { deep: '#123c44', mid: '#1a4d50', low: '#0c2c36', weed: '#245a50', line: '#e8cf98', moonc: '#ffe7b0', crat: '#f7d087', ringl: '#efe0b4', ringd: '#08222b', mul: [1, .97, .92], leaf: [.85, .88, .78], moon: [0], sh: '#071d25' },
     dhuhr: { deep: '#11444c', mid: '#18585c', low: '#0b323b', weed: '#236658', line: '#bfe3d0', moonc: '#f8f6e2', crat: '#e4e6c4', ringl: '#d4eedf', ringd: '#07272f', mul: [1, 1, .97], leaf: [.92, .97, .86], moon: [0], sh: '#06212a' },
@@ -186,7 +187,7 @@ out vec4 o;uniform vec3 cV,cW;void main(){float a=.955*smoothstep(0.,1.,uDim),b=
   }), tint = mixer(DAY);
 
   const GW = 128, NS = 32, STEP = .007;
-  let TH, still, stillAt = -9, T, wtex, GH = 58, hgt, vel, tmp, fishMesh, FL, SU, FI, VE, A = 2.2, fish = [], xs = [0, 0, 0, 0], tapSeen = -99, rain = 3, food = [], struck = [9, 9, 9, 9], caller = null, called = '';
+  let TH, still, stillAt = -9, T, wtex, GH = 58, hgt, vel, tmp, fishMesh, FL, SU, FI, VE, A = 2.2, fish = [], xs = [0, 0, 0, 0], tapSeen = -99, rain = 3, food = [], struck = [9, 9, 9, 9], caller = null, called = '', old = null, nextOld = 22, gloom = 0;
   const rnd = (a, b) => a + (b - a) * Math.random(), clampA = (v, a, b) => Math.max(a, Math.min(b, v));
   const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), wav = (t, s) => Math.sin(t * .29 + s) * .5 + Math.sin(t * .157 + s * 1.7) * .3 + Math.sin(t * .071 + s * 2.9) * .2;
   function touch(x, y, v, r = 1.4) { const cx = x / A * GW, cy = y * GH, R2 = Math.ceil(r * 2); for (let j = Math.max(1, Math.floor(cy - R2)); j <= Math.min(GH - 2, cy + R2); j++) for (let i = Math.max(1, Math.floor(cx - R2)); i <= Math.min(GW - 2, cx + R2); i++) { const d = ((i - cx) ** 2 + (j - cy) ** 2) / (r * r); vel[j * GW + i] -= v * Math.exp(-d); } }
@@ -208,6 +209,7 @@ out vec4 o;uniform vec3 cV,cW;void main(){float a=.955*smoothstep(0.,1.,uDim),b=
     for (const o of fish) if (o !== f) { const dx = o.x - f.x, dy = o.y - f.y, d = Math.hypot(dx, dy) || 1e-3, r = (L + o.L) * .52, rel = angTo(f.h, Math.atan2(dy, dx)); if (d < r && Math.abs(rel) < 2) turn -= Math.sign(rel || 1) * (1 - d / r) * 1.8; else if (o !== pal && d < .70 && Math.abs(rel) < 1.8) turn -= Math.sign(rel || 1) * (1 - d / .70) * .4; }
     if (pal) { const X = pal.x - Math.cos(pal.h) * pal.L * .9 + Math.cos(pal.h + 1.57) * pal.L * .55, Y = pal.y - Math.sin(pal.h) * pal.L * .9 + Math.sin(pal.h + 1.57) * pal.L * .55, d = Math.hypot(X - f.x, Y - f.y); if (d > L * .5) { turn += angTo(f.h, Math.atan2(Y - f.y, X - f.x)) * Math.min(.7, d / (L * 3.5)); hurry += Math.min(.35, d / (L * 8)); } }
     if (goal) { const d = Math.hypot(goal[0] - f.x, goal[1] - f.y); turn = turn * .25 + angTo(f.h, Math.atan2(goal[1] - f.y, goal[0] - f.x)) * 2; hurry = clampA(goal[2] || (d > L ? 1.9 : 1.2), .5, 2.6); }
+    if (old && !goal) for (const i of [1, 6, 12, 18, 24]) { const m = old.sp2[i], dx = m[0] - f.x, dy = m[1] - f.y, d = Math.hypot(dx, dy) || 1e-3; if (d < .56) { turn -= Math.sign(angTo(f.h, Math.atan2(dy, dx)) || 1) * (1 - d / .56) * 4.5; hurry = Math.max(hurry, 1.4 + 1.8 * (1 - d / .56)); } }
     const lim = Math.max(.20, f.sp / (L * (goal ? .30 : .40))) * (1 + Math.min(.9, out * .7)); f.tr += (clampA(turn, -lim, lim) - f.tr) * Math.min(1, dt * (goal ? 2.4 : 1.3)); f.h += f.tr * dt;   // a big fish needs room to come about
     // a few beats, then a glide; a turn or an errand wants the tail as well
     if (t > f.push) { f.on = !f.on; f.push = t + (f.on ? rnd(1.4, 2.8) : rnd(1.8, 4.2)); }
@@ -215,6 +217,15 @@ out vec4 o;uniform vec3 cV,cW;void main(){float a=.955*smoothstep(0.,1.,uDim),b=
     f.sp += (f.v * (.50 + .95 * f.power) * Math.max(1, hurry * .85) - f.sp) * Math.min(1, dt * (f.power > .6 ? 1.3 : .45)); f.beat += dt * (.7 + 3.4 * f.power + Math.min(1, f.sp / L) * 5);
     f.x += Math.cos(f.h) * f.sp * dt; f.y += Math.sin(f.h) * f.sp * dt; const last = f.trail[0]; if (Math.hypot(f.x - last[0], f.y - last[1]) > STEP) { f.trail.unshift([f.x, f.y]); if (f.trail.length > 130) f.trail.length = 130; }
     f.dep += ((goal ? 0 : .40 + .34 * wav(t * .22, f.seed + 11)) - f.dep) * Math.min(1, dt * (goal ? .9 : .4));
+  }
+  /* The old one. Longer than the pond is wide, and nobody has seen all of it at once. Every so often it goes by underneath,
+     without hurry; the water darkens, the others get out of its way, and on the hour it comes up nearly to the light. */
+  function rouse(t, hour) { const L = 2.5, s = Math.random() < .5 ? 1 : -1, y = hour ? .52 : rnd(.36, .62), h = s > 0 ? rnd(-.10, .10) : Math.PI + rnd(-.10, .10), x = s > 0 ? -.30 : A + .30, trail = []; for (let q = 0; q < L * 1.15; q += .05) trail.push([x - Math.cos(h) * q, y - Math.sin(h) * q]);
+    return { k: Math.random() < .6 ? 3 : 0, L, x, y, y0: y, h0: h, h, s, t0: t, w0: rnd(0, 6), hour, tr: 0, power: .55, beat: 0, dep: .8, trail, rib: new Float32Array(NS * 8), fin: new Float32Array(48), sp2: Array.from({ length: NS }, () => [0, 0, 0, 0]) }; }
+  function pass(f, dt, t) {
+    const age = t - f.t0 - 3; if (age < 0) return true; const v = (f.hour ? .21 : .155) * (1 + .16 * Math.sin(age * .52)); f.h = f.h0 + .30 * Math.sin(age * .40 + f.w0) * f.s; f.x += Math.cos(f.h) * v * dt; f.y += (Math.sin(f.h) * v * .9 + (f.y0 - f.y) * .06) * dt;
+    f.beat += dt * 1.15; f.power = .50 + .18 * Math.sin(age * .52 + 1); const l = f.trail[0]; if (Math.hypot(f.x - l[0], f.y - l[1]) > .05) { f.trail.unshift([f.x, f.y]); if (f.trail.length > 72) f.trail.length = 72; }
+    f.dep += ((f.hour ? .24 : .40) - f.dep) * Math.min(1, dt * .35); const tail = f.sp2[NS - 1][0]; return age < 6 || (f.s > 0 ? tail < A + .15 : tail > -.15);
   }
   function shape(f, grow) {
     const L = f.L * grow, S2 = f.sp2, rib = f.rib, H = L * KH / KW * .62, seg = L / (NS - 1), amp = L * (.022 + .062 * f.power); let j = 0, a = [f.x, f.y], b = f.trail[0], left = Math.hypot(a[0] - b[0], a[1] - b[1]), run = 0;
@@ -255,7 +266,7 @@ out vec4 o;uniform vec3 cV,cW;void main(){float a=.955*smoothstep(0.,1.,uDim),b=
       T = await pictures(k, 'suigetsu', ['koi0', 'koi1', 'koi2', 'koi3', 'fins', 'pads', 'shade', 'bed', 'glints']); for (const n of ['bed', 'glints']) { g.bindTexture(g.TEXTURE_2D, T[n]); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.REPEAT); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.REPEAT); }
     },
     paint: () => ({ koi0: carp(0), koi1: carp(1), koi2: carp(2), koi3: carp(3), bed: bed(), glints: glints(), fins: (() => { const [c, x] = sheet(384, 384); for (let i = 0; i < 4; i++) x.drawImage(fin(i), (i & 1) * 192, (i >> 1) * 192); return c; })(), pads: pads(), shade: shade() }),
-    enter() { tint.reset(); fish = []; food = []; struck = [9, 9, 9, 9]; caller = null; called = ''; },
+    enter() { tint.reset(); fish = []; food = []; struck = [9, 9, 9, 9]; caller = null; called = ''; old = null; nextOld = 0; gloom = 0; },
     frame(k, f) {
       const g = k.gl, h = f.H, t = f.t, dt = Math.min(.05, f.dt), pk = k.smooth(0, 1, f.pk), F = [f.box[0] / h, f.box[1] / h, f.box[2] / h], C = tint.at(k, f), grow = k.mix(1, .84, pk);
       const A1 = f.W / h; if (Math.abs(A1 - A) > .01 || !hgt) { A = A1; GH = Math.max(24, Math.min(240, Math.round(GW / A))); hgt = new Float32Array(GW * GH); vel = new Float32Array(GW * GH); fish = []; }
@@ -285,19 +296,25 @@ out vec4 o;uniform vec3 cV,cW;void main(){float a=.955*smoothstep(0.,1.,uDim),b=
         const near = 1 - Math.min(1, q.dep * 1.7); if (near > 0) { const tail = q.sp2[NS - 3], sh = q.sp2[4]; touch(tail[0], tail[1], Math.sin(q.beat) * .010 * near * q.power, 1.3); touch(sh[0], sh[1], .006 * near * Math.min(1.5, q.sp * 8), 1.8); }
         if (q.dep < .16 && t > (q.kiss || 6)) { q.kiss = t + rnd(25, 60); touch(q.x, q.y, .10, 1); }             // a kiss at the surface
       }
+      /* the old one goes by */
+      if (!nextOld) nextOld = t + rnd(16, 26); const hour = a0.slice(0, 2) !== a1.slice(0, 2);
+      if (!old && (hour && left < 7 && left > 5 || t > nextOld && !(hour && left < 45) && left > 8)) old = rouse(t, hour && left < 7);
+      if (old) { if (pass(old, dt, t)) { shape(old, 1); } else { old = null; nextOld = t + rnd(55, 120); } }
+      gloom += ((old ? 1 : 0) - gloom) * Math.min(1, dt * .5);
       if (t > rain) { rain = t + rnd(6, 14); touch(rnd(0, A), rnd(0, 1), .06, 1); }                              // a gnat, a bubble
       ripple(); if (dt > .02) ripple();
       g.bindTexture(g.TEXTURE_2D, wtex); g.pixelStorei(g.UNPACK_ALIGNMENT, 4); g.texImage2D(g.TEXTURE_2D, 0, g.R16F, GW, GH, 0, g.RED, g.FLOAT, hgt);
       /* ---------- drawing ---------- */
       const PADS = [[k.mix(A - .13, A * (A > 1 ? .9 : .86), pk), k.mix(.085, A > 1 ? -.18 : .05, pk), .27, 0, .3], [.085, k.mix(.06, .05, pk), .23, 1, -.4], [k.mix(A - .33, A * .66, pk), k.mix(.0, -.12, pk), .15, 2, 2.0], [.02, .27, .13, 2, 2.4]];
-      const W = { uW: wtex }; k.blend(null); if (t - stillAt > .1 || still.w !== f.W || still.h !== f.H) { stillAt = t; k.into(still); k.use(FL, { uP: T.bed, deep: C.deep, mid: C.mid, low: C.low, weed: C.weed }); k.fill(); }
+      const W = { uW: wtex }; k.blend(null); if (t - stillAt > .1 || still.w !== f.W || still.h !== f.H) { stillAt = t; k.into(still); const dk = c => c.map(v => v * (1 - .34 * gloom)); k.use(FL, { uP: T.bed, deep: dk(C.deep), mid: dk(C.mid), low: dk(C.low), weed: dk(C.weed) }); k.fill(); }
       k.into(null); k.use(TH, { ...W, uP: still.t }); k.fill(); k.blend('over');
       if (f.dim < .995) {
-        const ONE = [0, 0, 1, 1], strip = (tex, data, n, md, o) => { k.use(FI, { ...W, uP: tex, sea: o.sea || C.deep, mul: o.mul || C.mul, uDeep: o.deep || 0, uFlat: o.flat || 0, uFade: o.fade ?? 1, uCut: o.cut || ONE, uBlink: o.blink || 0, uPulse: o.pulse || 0, uOff: o.off || [0, 0] }); fishMesh.set(data, n); fishMesh.draw(md); };
+        const ONE = [0, 0, 1, 1], strip = (tex, data, n, md, o) => { k.use(FI, { ...W, uP: tex, sea: o.sea || C.deep, mul: o.mul || C.mul, uDeep: o.deep || 0, uFlat: o.flat || 0, uFade: o.fade ?? 1, uCut: o.cut || ONE, uBlink: o.blink || 0, uPulse: o.pulse || 0, uBig: o.big || 0, uOff: o.off || [0, 0] }); fishMesh.set(data, n); fishMesh.draw(md); };
+        if (old) { const c = old, cut = [(c.k & 1) * .5, (c.k >> 1) * .5, .5, .5], all = o => { strip(T.fins, c.fin, 12, g.TRIANGLES, { ...o, cut, fade: o.big ? .55 : 1 }); strip(T['koi' + c.k], c.rib, NS * 2, g.TRIANGLE_STRIP, o); }; for (const s of [1, 2, 3]) all({ flat: .26, sea: C.sh, off: [.022 * s, -.030 * s] }); all({ big: 1, deep: c.dep, sea: C.low, mul: [.62, .70, .84] }); }
         for (const c of [...fish].sort((a, b) => b.dep - a.dep)) { const s = .016 + .034 * c.dep, cut = [(c.k & 1) * .5, (c.k >> 1) * .5, .5, .5], all = o => { strip(T.fins, c.fin, 12, g.TRIANGLES, { ...o, cut }); strip(T['koi' + c.k], c.rib, NS * 2, g.TRIANGLE_STRIP, o); }; all({ flat: .42, sea: C.sh, off: [s * .6, -s] }); all({ deep: .04 + .44 * c.dep }); }
         k.use(SU, { ...W, uL: T.glints, line: C.line, moonc: C.moonc, crat: C.crat, ringl: C.ringl, ringd: C.ringd, uHit: struck.map((s, i) => s < 8 ? s - (3 - i) * .16 : 9), uXs: xs, uText: [F[0], F[1] - .665 * F[2], 1.12 * F[2], .085 * F[2]], uMoon: [A < 1 ? A * .76 : k.mix(A - .20, .085, pk), A < 1 ? .905 : k.mix(.80, .905, pk), A < 1 ? .038 : k.mix(.082, .050, pk) * (C.moon[0] > .1 ? 1 : 0)] }); k.fill();
         const quadOf = (x, y, w, hh, a) => { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => { const X = (u - .5) * w, Y = (.5 - v) * hh; return [x + c * X - s * Y, y + s * X + c * Y, u, v]; }; return new Float32Array([...P(0, 0), ...P(1, 0), ...P(0, 1), ...P(1, 1)]); }, put = (tex, q, o) => strip(tex, q, 4, g.TRIANGLE_STRIP, o);
-        for (const [x, y, z, c, a] of PADS) { const [gx, gy] = lean(x, y), r = a + .05 * Math.sin(t * .23 + x * 3) + gx * .35, Q = quadOf(x - gx * .12, y - gy * .12, z, z, r), cut = [(c & 1) * .5, (c >> 1) * .5, .5, .5]; put(T.pads, Q, { cut, flat: .5, sea: C.sh, off: [.008, -.014] }); put(T.pads, Q, { cut, mul: C.leaf, blink: !c && (t * .17 + x) % 1 > .96 ? 1 : 0, pulse: c ? 0 : .035 + .035 * Math.sin(t * 5.2 + x) * (.6 + .4 * Math.sin(t * .5)) }); }
+        for (const [x, y, z, c, a] of PADS) { const [gx, gy] = lean(x, y), r = a + (.05 + .05 * gloom) * Math.sin(t * .23 + x * 3) + .05 * gloom * Math.sin(t * .9 + x * 2) + gx * .35, Q = quadOf(x - gx * .12, y - gy * .12, z, z, r), cut = [(c & 1) * .5, (c >> 1) * .5, .5, .5]; put(T.pads, Q, { cut, flat: .5, sea: C.sh, off: [.008, -.014] }); put(T.pads, Q, { cut, mul: C.leaf, blink: !c && ((t * .17 + x) % 1 > .96 || gloom > .12 && gloom < .22) ? 1 : 0, pulse: c || gloom > .5 ? 0 : .035 + .035 * Math.sin(t * 5.2 + x) * (.6 + .4 * Math.sin(t * .5)) }); }
         if (pk > .002 && A > 1) { const l = (f.panel[0] - f.panel[2]) / h - .30 + (1 - pk) * 1.1, Q = new Float32Array([l, 1.15, 0, 0, l + 1.30, 1.15, 1, 0, l, -.15, 0, 1, l + 1.30, -.15, 1, 1]); put(T.shade, Q, { flat: .5, sea: C.sh, off: [-.022, -.02] }); put(T.shade, Q, { mul: C.leaf }); }
       }
       k.use(VE, { cV: [.012, .022, .04], cW: C.low }); k.fill(); k.blend(null);
@@ -750,12 +767,14 @@ out vec4 o;uniform vec4 uXs,uSq,uHop,uNew,uFront;uniform vec3 face,low,shadow,fo
 float pick(vec4 v,float x){return x<0.?(x<-uBox.w?v.x:v.y):(x<uBox.w?v.z:v.w);}
 float at(sampler2D s,vec2 q){vec2 u=vec2(q.x,-q.y)/uSpan+.5,e=vec2(.007,.0035)/uSpan;return .25*(texture(s,u+e).r+texture(s,u-e).r+texture(s,u+vec2(-e.y,e.x)).r+texture(s,u+vec2(e.y,-e.x)).r)+length(max(abs(q)-uSpan*.49,0.));}
 float D(vec2 q,float x,out float f){float mid=step(abs(x),.20),c=pick(uXs,x),sy=mix(pick(uSq,x),1.,mid),sx=min(1.16,1./sqrt(sy));q.y-=mix(pick(uHop,x),0.,mid);
-  q=vec2((q.x-c*(1.-mid))/sx+c*(1.-mid),(q.y+.5)/sy-.5);float w=pick(uFront,x);f=q.y-w-.022*sin(q.x*19.+uT*7.)-.016*sin(q.x*33.-uT*9.);f=mix(f,9.,mid);
-  float n=mid>.5?1.:w>-8.?step(f,0.):pick(uNew,x);return (n>.5?at(uB,q):at(uA,q))*min(1.,sy*1.2)-uFat;}
+  float w=pick(uFront,x),y0=q.y;q=vec2((q.x-c*(1.-mid))/sx+c*(1.-mid),(q.y+.5)/sy-.5);f=mid>.5||w<-8.?9.:y0-w;
+  if(f<8.){float u=smoothstep(.34,-.34,f+.03*sin(q.x*9.+2.)),K=uRes.y/620.,P=8.5*K/uBox.z,l=abs(fract((y0+.010*sin(q.x*6.+1.))/P)-.5)*P;   /* l: how far from the middle of a cut */
+    float o_=clamp(1.-u*1.75,0.,1.)*P*.56,n_=clamp(u*1.75-.75,0.,1.)*P*.56;float A_=max(at(uA,q)-uFat,l-o_+(o_<=0.?1.:0.)),B_=max(at(uB,q)-uFat,l-n_+(n_<=0.?1.:0.));return min(A_,B_);}
+  return (mid>.5||pick(uNew,x)>.5?at(uB,q):at(uA,q))*min(1.,sy*1.2)-uFat;}
 void main(){vec2 q=(gl_FragCoord.xy-uBox.xy)/uBox.z;if(abs(q.x)>uSpan.x*.5||abs(q.y)>1.)discard;float aa=.75/uBox.z,f,f2,d=D(q,q.x,f),s=D(q+vec2(-.020,.030),q.x,f2);
   float a=smoothstep(aa,-aa,d),sh=smoothstep(aa*2.,-aa*2.,s)*.80;vec3 c=mix(face,low,smoothstep(-.30,-.34,q.y+.020*sin(q.x*7.+.6)));
-  float w=smoothstep(.040,.032,abs(f))*step(d,.010);c=mix(c,foam,w);a=max(a,w);
-  vec4 r=vec4(shadow*sh,sh);r=vec4(c*a,a)+r*(1.-a);o=r*uK;}`;
+  
+  float K=uRes.y/620.;sh*=mix(1.,smoothstep(.26,.42,abs(fract((q.x+q.y)*uBox.z/(5.2*K))-.5)*2.),.75);vec4 r=vec4(shadow*sh,sh);r=vec4(c*a,a)+r*(1.-a);o=r*uK;}`;
 function stage(k) {
   const g = k.gl, SK = k.quad(SKY), KE = k.quad(KEEP), SH = k.quad(SHROUD), DI = k.quad(PLAIN), PI = k.program(PIECEV, PIECE, ['a', 'b']), still = k.target(1), N = 56, buf = new Float32Array(N * 8 + 16), mesh = k.mesh([['a', 2], ['b', 2]], buf, true), ONE = [0, 0, 1, 1]; let at = -9, C = null;
   if (!SK || !KE || !SH || !DI || !PI) throw new Error('stage');
@@ -768,6 +787,7 @@ function stage(k) {
     ribbon(tex, line, o = {}) { let i = 0; const n = o.n || N; for (let j = 0; j < n; j++) { const s = j / (n - 1), [x, y, nx, ny, up, dn] = line(s), u = (o.u0 || 0) + s * (o.u ?? 1); buf[i++] = x + nx * up; buf[i++] = y + ny * up; buf[i++] = u; buf[i++] = 0; buf[i++] = x - nx * dn; buf[i++] = y - ny * dn; buf[i++] = u; buf[i++] = 1; } S.draw(tex, n * 2, o); },
     // one row of the sea: it rolls, and it goes by
     sea(tex, f, A, y, h, wide, drift, amp, ph, o = {}) { const t = f.t; S.ribbon(tex, s => { const x = -.05 + s * (A + .1); return [x, y + swell(x, t, amp, ph), 0, 1, h * .30, h * .70]; }, { ...o, u0: (t * drift + ph) % 1 - .05 / wide, u: (A + .1) / wide }); },
+    colours(c) { C = c; },
     figures(f, v) { k.use(DI, { uXs: k.xs, face: C.face, low: C.low, shadow: C.shadow, foam: C.foam, uFat: 0, ...v }); g.enable(g.SCISSOR_TEST); g.scissor(0, Math.max(0, Math.floor(f.box[1] - f.box[2])), f.W, Math.ceil(f.box[2] * 2)); k.fill(); g.disable(g.SCISSOR_TEST); },
     end() { k.use(SH, { cW: C.s0 }); k.fill(); k.blend(null); },
   }; return S;
@@ -787,263 +807,504 @@ function bits() {
 }
 const BIT = i => [(i & 1) * .5 + .004, (i >> 1) * .5 + .004, .492, .492];
 
-/* ================= Urushi: the hares =================
-   Red lacquer, a gold moon, and the hares that run over the waves toward it. The figures are rice cakes, as the hare in the
-   moon makes them: plump and plain. At the minute a hare comes up out of the sea, lands on the one that is due and flattens it;
-   it springs back as the next, and throws the hare into the air. A big old hare sits in front and watches all this. */
+/* ================= Urushi: the gold screen =================
+   A folding screen in gold leaf, by lamplight, in the manner of Korin. Everything on it stands up from the leaf: the hares
+   are built up in shell white, the sea in crushed blue and green with ribs of raised gold, and the hour is black lacquer,
+   poured thick. Each piece is kept as two pictures, its paint and its relief, and one lamp that wanders in front of the
+   screen lights them all. At the minute a hare comes up out of the sea and lands on the figure that is due; the lacquer
+   goes flat under it, and rises again as the next. */
 Myth.themes.urushi = (() => {
-  const INK = '#2a1220', FUR = '#fbf1de', SHADE = '#dcc3ae', DEEP = '#b9958c', EAR = '#d98f78';
-  /* the runner, as a bound: four poses, and a smooth closed curve through them, so nothing ever stops or snaps */
+  const SHELL = '#f1e7d3', VERM = '#c2412a', SUMI = '#1d1411', GOLD = '#d9a441', LAPIS = ['#1f4f86', '#1a3f70', '#2f7a72', '#24588c'];
+  /* ---------- paint and relief ---------- */
+  function trio(w, h) {
+    const [col, c] = sheet(w, h), [hgt, g] = sheet(w, h), [met, m] = sheet(w, h); g.fillStyle = m.fillStyle = '#000'; g.fillRect(0, 0, w, h); m.fillRect(0, 0, w, h);
+    const grey = v => { const q = Math.round(Math.max(0, Math.min(1, v)) * 255); return `rgb(${q},${q},${q})`; }, path = P => { if (P instanceof Path2D) return P; const p = new Path2D(); P.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); return p; };
+    const X = [c, g, m];
+    return { col, hgt, met, c, g, m, all: f => X.forEach(f),
+      // a form that swells from its edge: dome is how far in the swelling reaches
+      form(P, color, dome, o = {}) { const p = path(P); c.fillStyle = color; c.fill(p); m.fillStyle = grey(o.metal || 0); m.fill(p); const [t, x] = sheet(w, h), T = g.getTransform(); g.save(); g.clip(p); g.fillStyle = grey(o.lift ?? .06); g.fill(p); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; for (const [k, a] of [[1, .42], [.5, .22], [.22, .16]]) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.filter = `blur(${dome * k}px)`; x.setTransform(T); x.fillStyle = grey(1); x.fill(p); x.filter = 'none'; g.globalAlpha = a * (o.amp ?? 1); g.drawImage(t, 0, 0); } g.restore(); return p; },
+      // one body: its outline rounds over, and soft masses inside it run into each other. M is [x, y, rx, ry, tilt, height]
+      model(P, color, round, M, o = {}) { const p = path(P); c.fillStyle = color; c.fill(p); m.fillStyle = '#000'; m.fill(p); const [t, x] = sheet(w, h), T = g.getTransform(), z = T.a; x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'lighter'; const [s, y] = sheet(w, h); for (const [k, a] of [[1, .34], [.45, .20], [.18, .10]]) { y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, w, h); y.filter = `blur(${round * k}px)`; y.setTransform(T); y.fillStyle = '#fff'; y.fill(p); y.filter = 'none'; x.globalAlpha = a; x.drawImage(s, 0, 0); } x.globalAlpha = 1; x.setTransform(T);
+        for (const [a, b, rx, ry, tl, v] of M) { x.save(); x.translate(a, b); x.rotate(tl); x.scale(rx, ry); const q = x.createRadialGradient(0, 0, 0, 0, 0, 1); for (let i = 0; i <= 8; i++) { const u = i / 8; q.addColorStop(u, grey(v * (.5 + .5 * Math.cos(Math.PI * u)))); } x.fillStyle = q; x.beginPath(); x.arc(0, 0, 1, 0, TAU); x.fill(); x.restore(); }
+        g.save(); g.clip(p); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(t, 0, 0); g.restore(); c.save(); c.clip(p); for (const [a, b, rx, ry, tl, col, al] of o.wash || []) { c.save(); c.translate(a, b); c.rotate(tl); c.scale(rx, ry); const q = c.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, col); q.addColorStop(1, 'rgba(150,104,70,0)'); c.globalAlpha = al; c.fillStyle = q; c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill(); c.restore(); } c.restore(); return p; },
+      hair(P, wd, col, al = .8) { const L = curve(P, false, 14); c.save(); c.globalAlpha = al; c.fillStyle = col; c.beginPath(); const A = [], B = []; L.forEach(([x, y], i) => { const [a, b] = L[Math.max(0, i - 1)], [d, f] = L[Math.min(L.length - 1, i + 1)], n = Math.hypot(d - a, f - b) || 1, t = i / (L.length - 1), k = wd * .5 * Math.pow(Math.sin(Math.PI * Math.min(1, .10 + t * .90)), .8); A.push([x - (f - b) / n * k, y + (d - a) / n * k]); B.unshift([x + (f - b) / n * k, y - (d - a) / n * k]); }); [...A, ...B].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); c.restore(); },
+      // a raised line that swells and thins: L is [x, y, width]
+      rib(L, color, o = {}) { const run = (x, k, s) => { x.strokeStyle = s; x.lineCap = 'round'; for (let i = 1; i < L.length; i++) { const w_ = L[i][2] * k; if (w_ < .5) continue; x.lineWidth = w_; x.beginPath(); x.moveTo(L[i - 1][0], L[i - 1][1]); x.lineTo(L[i][0], L[i][1]); x.stroke(); } }; run(c, 1, color); run(m, 1, grey(o.metal ?? 1)); const b = o.base ?? .30; [[1, 0], [.78, .10], [.52, .19], [.26, .25]].forEach(([k, d]) => run(g, k, grey(b + d * (o.amp ?? 1)))); },
+      // a groove, or a fine line of ink with no height
+      cut(d, w_, color = SUMI, deep = 0) { const p = d instanceof Path2D ? d : new Path2D(d); c.strokeStyle = color; c.lineWidth = w_; c.lineCap = c.lineJoin = 'round'; c.stroke(p); if (deep) { g.save(); g.globalAlpha = deep; g.strokeStyle = '#000'; g.lineWidth = w_ * 1.6; g.lineCap = 'round'; g.stroke(p); g.restore(); } },
+      relief(k = 9) { const [o, x] = sheet(w, h), [s, sx] = sheet(w, h); sx.filter = 'blur(1.6px)'; sx.drawImage(hgt, 0, 0); const H = sx.getImageData(0, 0, w, h).data, M = m.getImageData(0, 0, w, h).data, I = x.createImageData(w, h), D = I.data, F = new Float32Array(w * h); for (let i = 0; i < w * h; i++) F[i] = H[i * 4] / 255;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const n = j * w + i, a = (F[j * w + Math.min(w - 1, i + 2)] - F[j * w + Math.max(0, i - 2)]) * k, b = (F[Math.min(h - 1, j + 2) * w + i] - F[Math.max(0, j - 2) * w + i]) * k, l = Math.hypot(a, b, 1); D[n * 4] = 127.5 - 127.5 * a / l; D[n * 4 + 1] = 127.5 + 127.5 * b / l; D[n * 4 + 2] = M[n * 4]; D[n * 4 + 3] = 255; } x.putImageData(I, 0, 0); return o; } };
+  }
+  /* ---------- the hares ---------- */
   const POSE = {
-    push: { sp: [[102, 134, 40], [148, 112, 35], [198, 100, 32], [224, 80, 20], [243, 68, 22], [267, 76, 12]], ear: [[234, 54], [214, 28], [186, 14]], hind: [[102, 144, 26], [120, 178, 15], [92, 196, 9], [66, 212, 7]], fore: [[204, 112, 18], [232, 130, 10], [220, 154, 7]] },
-    fly: { sp: [[96, 128, 40], [146, 114, 35], [200, 114, 32], [230, 98, 20], [250, 88, 22], [274, 97, 12]], ear: [[242, 76], [214, 56], [180, 56]], hind: [[92, 134, 25], [58, 148, 14], [34, 160, 9], [6, 160, 7]], fore: [[204, 130, 17], [240, 142, 10], [280, 140, 7]] },
-    land: { sp: [[92, 108, 40], [144, 104, 35], [198, 120, 32], [226, 112, 20], [246, 106, 22], [269, 116, 12]], ear: [[238, 92], [214, 64], [184, 50]], hind: [[88, 116, 25], [62, 142, 14], [44, 134, 9], [20, 142, 7]], fore: [[202, 136, 17], [222, 170, 10], [240, 206, 7]] },
-    fold: { sp: [[122, 114, 41], [156, 100, 36], [196, 112, 32], [222, 102, 20], [242, 92, 22], [265, 101, 12]], ear: [[234, 80], [220, 46], [198, 22]], hind: [[124, 128, 26], [158, 154, 15], [172, 178, 9], [214, 196, 7]], fore: [[196, 132, 17], [188, 166, 10], [160, 190, 7]] },
+    push: { sp: [[102, 134, 40], [148, 112, 35], [198, 100, 32], [224, 80, 20], [243, 68, 21], [267, 76, 11]], ear: [[234, 54], [214, 28], [186, 14]], hind: [[102, 144, 27], [120, 178, 14], [92, 196, 8], [66, 212, 6]], fore: [[204, 112, 18], [232, 130, 9], [220, 154, 6]] },
+    fly: { sp: [[96, 128, 40], [146, 114, 35], [200, 114, 32], [230, 98, 20], [250, 88, 21], [274, 97, 11]], ear: [[242, 76], [214, 56], [180, 56]], hind: [[92, 134, 26], [58, 148, 13], [34, 160, 8], [6, 160, 6]], fore: [[204, 130, 17], [240, 142, 9], [280, 140, 6]] },
+    land: { sp: [[92, 108, 40], [144, 104, 35], [198, 120, 32], [226, 112, 20], [246, 106, 21], [269, 116, 11]], ear: [[238, 92], [214, 64], [184, 50]], hind: [[88, 116, 26], [62, 142, 13], [44, 134, 8], [20, 142, 6]], fore: [[202, 136, 17], [222, 170, 9], [240, 206, 6]] },
+    fold: { sp: [[122, 114, 41], [156, 100, 36], [196, 112, 32], [222, 102, 20], [242, 92, 21], [265, 101, 11]], ear: [[234, 80], [220, 46], [198, 22]], hind: [[124, 128, 27], [158, 154, 14], [172, 178, 8], [214, 196, 6]], fore: [[196, 132, 17], [188, 166, 9], [160, 190, 6]] },
   };
   const KEYS = [['push', 0], ['fly', .34], ['land', .62], ['fold', .84]], FR = 48, FC = 8, FW = 320, FH = 256;
-  function pose(t) {
+  function pose(t) {   // a smooth closed curve through the four, so nothing stops or snaps
     const n = KEYS.length; let i = 0; while (i < n - 1 && t >= KEYS[i + 1][1]) i++; const K = j => { const w = Math.floor(j / n), q = KEYS[(j % n + n) % n]; return [POSE[q[0]], q[1] + w]; }, a = K(i - 1), b = K(i), c = K(i + 1), d = K(i + 2), h = c[1] - b[1], u = (t - b[1]) / h, u2 = u * u, u3 = u2 * u, out = {};
     for (const p in b[0]) out[p] = b[0][p].map((q, m) => q.map((_, z) => { const m0 = (c[0][p][m][z] - a[0][p][m][z]) / (c[1] - a[1]) * h, m1 = (d[0][p][m][z] - b[0][p][m][z]) / (d[1] - b[1]) * h; return (2 * u3 - 3 * u2 + 1) * b[0][p][m][z] + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * c[0][p][m][z] + (u3 - u2) * m1; })); return out;
   }
   function runner() {
-    const [c, x] = sheet(FW * FC, FH * FR / FC), tube = (P, col, grow = 0) => { x.fillStyle = col; for (const [a, b, r] of curve(P, false, 14)) { x.beginPath(); x.arc(a, b, Math.max(.5, r + grow), 0, TAU); x.fill(); } };
-    for (let i = 0; i < FR; i++) {
-      const P = pose(i / FR), { sp, ear, hind, fore } = P; x.save(); x.beginPath(); x.rect((i % FC) * FW, (i / FC | 0) * FH, FW, FH); x.clip(); x.translate((i % FC) * FW + 16, (i / FC | 0) * FH + 30); x.scale(.89, .89); x.lineCap = x.lineJoin = 'round';
-      const far = (L, dx, dy) => L.map(([a, b, r], j) => [a + dx * (j / (L.length - 1) + .25), b + dy * j / (L.length - 1), r * .94]), e = (dx, dy, k) => [[ear[0][0] + dx, ear[0][1], 7 * k], [ear[1][0] + dx * 2.6, ear[1][1] + dy, 11.5 * k], [ear[2][0] + dx * 3.6, ear[2][1] + dy, 4 * k]], W = 4.6;
-      const [tx, ty, tr] = sp[0], tail = [[tx - tr * .85, ty - tr * .30, 12], [tx - tr * 1.16, ty - tr * .46, 12]];
-      for (const L of [far(hind, 24, -8), far(fore, 22, -7), e(6, -3, .94)]) { tube(L, INK, W); tube(L, SHADE); }
-      for (const L of [tail, sp, e(0, 0, 1), hind, fore]) tube(L, INK, W);
-      tube(tail, FUR); tube(sp, FUR); tube(hind, FUR); tube(fore, FUR);
-      // shade along the belly, kept inside the body
-      x.save(); x.beginPath(); for (const [a, b, r] of curve(sp, false, 10)) { x.moveTo(a + r, b); x.arc(a, b, r, 0, TAU); } x.clip(); x.fillStyle = SHADE; for (const [a, b, r] of curve(sp.slice(0, 4), false, 14)) { x.beginPath(); x.ellipse(a + 3, b + r * 1.02, r * .9, r * .50, 0, 0, TAU); x.fill(); } x.restore();
-      const H = curve(hind.slice(0, 2), false, 10); tube(hind, FUR); tube(fore, FUR); x.strokeStyle = INK; x.lineWidth = 3.4; const [hx, hy, hr] = hind[0]; x.beginPath(); x.arc(hx + 2, hy - 4, hr * 1.12, -1.9, .5); x.stroke();
-      tube(e(0, 0, 1), INK, W); tube(e(0, 0, 1), FUR); tube(e(0, 0, 1).map(([a, b, r], j) => [a - 1, b + 2, r * [.2, .5, .3][j]]), EAR);
-      const [hx2, hy2] = sp[4], [nx, ny] = sp[5]; tube([[hx2 - 2, hy2 + 2, 20], [hx2 + 4, hy2 + 2, 19]], FUR);
-      x.fillStyle = INK; x.beginPath(); x.ellipse(hx2 + 5, hy2 - 4, 5.4, 6, .2, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(hx2 + 6.6, hy2 - 6, 1.9, 0, TAU); x.fill(); x.fillStyle = EAR; x.beginPath(); x.ellipse(nx + 9, ny - 3, 4, 3, .4, 0, TAU); x.fill(); x.restore();
-    } return c;
+    const T = trio(FW * FC, FH * FR / FC), { c, g } = T;
+    for (let i = 0; i < FR; i++) {   // the near side is one skin over everything, so nothing shows where a leg begins but a line of the brush
+      const { sp, ear, hind, fore } = pose(i / FR); T.all(x => { x.save(); x.beginPath(); x.rect((i % FC) * FW, (i / FC | 0) * FH, FW, FH); x.clip(); x.translate((i % FC) * FW + 16, (i / FC | 0) * FH + 30); x.scale(.89, .89); });
+      const skin = Ls => { const p = new Path2D(); for (const L of Ls) for (const [a, b, r] of curve(L, false, 12)) { p.moveTo(a + r, b); p.arc(a, b, Math.max(.6, r), 0, TAU); } return p; }, far = (L, dx, dy) => L.map(([a, b, r], j) => [a + dx * (j / (L.length - 1) + .25), b + dy * j / (L.length - 1), r * .92]), e = (dx, dy, k) => [[ear[0][0] + dx, ear[0][1], 6 * k], [ear[1][0] + dx * 2.6, ear[1][1] + dy, 10 * k], [ear[2][0] + dx * 3.6, ear[2][1] + dy, 2.5 * k]], [tx, ty, tr] = sp[0], SH = 'rgba(150,104,70,.9)';
+      T.model(skin([far(hind, 24, -8), far(fore, 22, -7), e(6, -3, .94)]), '#cdbca0', 12, []);
+      const belly = [(sp[1][0] + sp[2][0]) / 2, (sp[1][1] + sp[2][1]) / 2 + 26]; T.model(skin([sp, hind, fore, [[tx - tr * .85, ty - tr * .30, 11], [tx - tr * 1.16, ty - tr * .50, 10]]]), SHELL, 26, [[tx + 6, ty + 2, 44, 40, 0, .22], [sp[2][0] - 2, sp[2][1] + 2, 32, 34, 0, .18], [sp[4][0], sp[4][1], 24, 22, 0, .20]], { wash: [[...belly, 60, 18, .05, SH, .5], [hind[2][0], hind[2][1], 16, 12, 0, SH, .3]] });
+      T.model(skin([e(0, 0, 1)]), SHELL, 10, []); T.hair([[ear[0][0] - 2, ear[0][1] - 2], [ear[1][0], ear[1][1] + 2], [ear[2][0] + 6, ear[2][1] + 3]], 5, '#cc8c76', .9);
+      T.hair([[tx + 18, ty - 24], [tx + 40, ty - 4], [tx + 34, ty + 22], [hind[1][0] + 10, hind[1][1] + 2]], 3.2, '#8a6f54', .75); T.hair([[fore[0][0] - 8, fore[0][1] - 10], [fore[0][0] - 15, fore[0][1] + 6], [fore[1][0] - 9, fore[1][1]]], 2.6, '#8a6f54', .6);
+      const [a, b] = sp[4], [nx, ny] = sp[5]; c.fillStyle = SUMI; c.beginPath(); c.ellipse(a + 5, b - 3, 4.4, 3.8, .3, 0, TAU); c.fill(); c.fillStyle = VERM; c.beginPath(); c.ellipse(nx + 8, ny - 3, 3, 2.2, .4, 0, TAU); c.fill(); T.all(x => x.restore());
+    } return T;
   }
-  /* the one that sits, in pieces, each with room to move: body, near ear, far ear, head */
-  function sitter() {
-    const Z = 4, [c, x] = sheet(1024, 1536), P = d => new Path2D(d), ink = (p, w = 5) => { x.strokeStyle = INK; x.lineWidth = w; x.lineJoin = x.lineCap = 'round'; x.stroke(p); }, fill = (p, col) => { x.fillStyle = col; x.fill(p); }, line = (d, w = 2.6, col = INK) => { x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round'; x.stroke(P(d)); };
-    seed(71); x.save(); x.scale(Z, Z);                                                                  // body: 256 x 224 of its own units
-    const tail = P('M40 196 C24 194 12 184 14 172 C18 160 36 166 48 182Z'), leg = P('M196 128 C204 152 212 178 220 202 C230 206 240 209 240 216 L212 217 C202 196 190 170 180 146Z');
-    fill(tail, FUR); ink(tail); fill(leg, SHADE); ink(leg);
-    const body = P('M190 66 C172 78 146 88 116 98 C72 112 34 142 32 184 C32 200 38 212 50 217 C92 221 134 220 172 218 C182 217 184 208 174 204 C166 201 158 201 152 201 C164 192 174 180 181 168 C186 184 191 200 194 212 C200 219 214 219 223 217 C224 209 216 205 209 203 C205 184 206 162 214 142 C224 122 228 104 222 84Z');
-    fill(body, FUR); x.save(); x.clip(body); const u = v => v;
-    drag(x, [[36, 210], [90, 214], [150, 210], [176, 200]].map(u), 26, SHADE, .3); drag(x, [[182, 150], [192, 180], [200, 210]], 14, SHADE, .3); drag(x, [[60, 204], [110, 212], [160, 214]], 10, DEEP, .6);
-    for (let i = 0; i < 22; i++) { const t = i / 22, a = 176 - 130 * t, b = 86 + 78 * t * t + 8 * t; line(`M${a} ${b + 8} q-7 3 -12 ${8 + 4 * R()}`, 1.5, SHADE); }
-    x.restore(); ink(body); line('M158 201 C132 196 112 178 110 156 C109 140 120 128 136 128', 3.4); line('M181 168 C186 156 189 146 189 136', 3.2); line('M205 212 l0 4 M212 212 l0 4 M160 212 l1 5 M168 212 l1 5', 2.2);
-    // a red cord round its neck, with a bell: somebody ties it there every new year
-    const cord = P('M184 88 C196 102 212 106 228 100 L226 110 C210 116 192 112 180 98Z'); fill(cord, '#c93a26'); ink(cord, 3.4); const bell = P('M208 106 a9.5 9.5 0 1 0 .1 0Z'); fill(bell, '#e9b54a'); ink(bell, 3.2); line('M201 117 l14 0 M208 118 l0 6', 2);
-    x.restore();
-    const ear = (X, col, ins) => { x.save(); x.translate(X, 896); x.scale(Z, Z); const e = P('M52 150 C30 128 22 78 40 20 C43 10 50 10 54 18 C76 62 88 112 78 146 C72 156 60 158 52 150Z'); fill(e, col); x.save(); x.clip(e); const n = P('M58 140 C40 118 38 78 47 36 C62 70 72 112 67 134 C66 141 62 144 58 140Z'); fill(n, ins); x.restore(); ink(e); x.restore(); };
-    ear(0, FUR, EAR); ear(512, SHADE, '#b56c60');
-    return c;
+  function sitter() {   // one body above; the two ears and the head below
+    const Z = 4, T = trio(1024, 1536), P = d => new Path2D(d), at_ = (x, y, z, f) => { T.all(q => { q.save(); q.translate(x, y); q.scale(z, z); }); f(); T.all(q => q.restore()); }, SH = 'rgba(150,104,70,.9)', INK = '#8a6f54';
+    at_(0, 0, Z, () => {
+      T.model(P('M40 190 C24 190 10 180 12 166 C15 154 32 156 46 170Z'), SHELL, 30, [[26, 172, 16, 14, 0, .2]]);
+      T.model(P('M206 130 C214 154 219 176 224 196 C234 200 244 206 243 214 C242 218 236 218 230 218 L214 218 C206 198 196 168 190 146Z'), '#d8c8ac', 26, [[214, 170, 10, 40, -.2, .18]]);
+      T.model(P('M52 217 C32 210 22 188 30 160 C39 128 74 104 112 92 C140 84 160 72 176 52 C190 40 218 44 230 66 C236 88 234 112 224 134 C217 150 213 162 212 176 C211 190 213 200 217 206 C225 208 231 212 229 217 C224 220 212 219 202 218 C198 208 193 196 190 184 C184 190 180 196 178 203 C186 206 190 212 186 217 C178 220 164 219 150 219 L84 219 C70 219 60 219 52 217Z'), SHELL, 56,
+        [[92, 170, 76, 66, -.25, .34], [132, 172, 50, 56, .15, .26], [204, 104, 34, 52, .1, .26], [204, 170, 14, 46, -.05, .20], [150, 209, 40, 13, 0, .24], [70, 200, 40, 24, 0, .12], [217, 213, 14, 7, 0, .16]], { wash: [[186, 168, 22, 44, .25, SH, .55], [96, 222, 90, 20, 0, SH, .50], [54, 200, 30, 40, .3, SH, .30], [192, 128, 16, 40, .3, SH, .22], [212, 206, 20, 12, 0, SH, .25]] });
+      // the haunch is one open line, heavy where it turns and gone before it closes; the rest of the drawing is a few hairs
+      T.hair([[126, 124], [150, 128], [170, 148], [174, 174], [160, 196]], 3.0, INK, .85); T.hair([[118, 205], [138, 199], [160, 200], [178, 204]], 2.0, INK, .7); T.hair([[190, 184], [186, 168], [190, 148]], 2.4, INK, .7); T.hair([[213, 176], [212, 160], [219, 142]], 1.6, INK, .5);
+      seed(71); for (const [a, b, l, g, n, dx, dy] of [[150, 92, 13, 2.75, 4, -13, 6], [214, 100, 12, 1.75, 4, -5, 12], [44, 160, 13, 2.1, 4, 9, -13], [112, 176, 12, 2.4, 3, 13, 5]]) for (let i = 0; i < n; i++) { const x = a + dx * i + ra(-2, 2), y = b + dy * i + ra(-2, 2), L = l * ra(.7, 1.15), q = g + ra(-.12, .12); T.hair([[x, y], [x + Math.cos(q + .18) * L * .5, y + Math.sin(q + .18) * L * .5], [x + Math.cos(q - .1) * L, y + Math.sin(q - .1) * L]], ra(1.0, 1.7), '#a58b6b', .62); }
+      for (const x of [170, 177, 217, 223, 234]) T.hair([[x, 211], [x + 1.5, 214], [x + 1, 217.5]], 1.4, INK, .8);
+    });
+    for (const [x, col, ins] of [[0, SHELL, '#cf8f78'], [512, '#d8c8ac', '#a96c5c']]) at_(x, 896, Z, () => { const n = P('M58 138 C41 118 38 78 47 36 C61 72 70 112 66 134 C65 140 61 142 58 138Z'); T.model(P('M54 152 C30 128 20 76 39 18 C42 9 50 9 54 17 C78 62 90 112 80 146 C76 158 62 162 54 152Z'), col, 60, [[34, 90, 12, 70, .02, .2], [74, 104, 12, 56, -.18, .2]]); const { c, g } = T; c.save(); c.filter = 'blur(7px)'; c.globalAlpha = .9; c.fillStyle = ins; c.fill(n); c.restore(); g.save(); g.filter = 'blur(14px)'; g.globalAlpha = .7; g.fillStyle = '#000'; g.fill(n); g.restore(); T.hair([[44, 34], [36, 74], [44, 122]], 1.6, '#a58b6b', .6); T.hair([[56, 140], [58, 122], [55, 100]], 1.8, INK, .5); });
+    return T;
   }
-  function head() {
-    const Z = 5, [c, x] = sheet(1024, 512), P = d => new Path2D(d), put = (d, col, w = 4.4) => { const p = P(d); if (col) { x.fillStyle = col; x.fill(p); } if (w) { x.strokeStyle = INK; x.lineWidth = w; x.lineJoin = x.lineCap = 'round'; x.stroke(p); } return p; };
-    for (const shut of [0, 1]) { x.save(); x.translate(shut * 512, 0); x.scale(Z, Z); seed(12);          // 102 x 102
-      const h = put('M8 50 C8 27 25 13 47 14 C63 15 74 24 80 35 C89 39 96 47 95 57 C94 68 85 74 76 76 C68 83 58 88 46 87 C28 88 13 80 9 66 C7 60 8 55 8 50Z', FUR); x.save(); x.clip(h); drag(x, [[10, 76], [36, 86], [66, 80], [86, 70]], 13, SHADE, .3); x.restore();
-      put('M82 45 C88 42 95 46 95 51 C92 55 85 53 82 45Z', EAR, 2.4); put('M88 54 C89 61 84 66 77 64', null, 2.6);
-      if (shut) put('M50 44 C54 49 62 49 66 44', null, 3.6); else { put('M58 34 a8 9.4 0 1 0 .1 0Z', INK, 1); x.fillStyle = '#fff'; x.beginPath(); x.arc(61, 39.5, 2.9, 0, TAU); x.arc(55.5, 47.5, 1.4, 0, TAU); x.fill(); }
-      x.strokeStyle = DEEP; x.lineWidth = 1.2; for (const [a, b, d, e] of [[76, 60, 60, 66], [76, 63, 62, 73]]) { x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo((a + d) / 2, b, d, e); x.stroke(); } x.restore(); }
-    return c;
+  function head() {   // it has no back edge: the neck fades out, and lies over the body as the same white
+    const T = trio(1024, 512), { c } = T, P = d => new Path2D(d), INK = '#8a6f54'; for (const shut of [0, 1]) { T.all(q => { q.save(); q.beginPath(); q.rect(shut * 512, 0, 512, 512); q.clip(); q.translate(shut * 512, 0); q.scale(5, 5); });
+      T.model(P('M4 62 C2 40 12 21 32 15 C50 10 63 19 73 31 C82 38 92 42 95 50 C98 58 93 66 84 70 C77 74 70 77 62 82 C58 88 56 96 50 101 L6 101 C2 88 3 74 4 62Z'), SHELL, 90, [[36, 40, 34, 30, .2, .20], [46, 68, 26, 22, -.3, .22], [84, 55, 16, 14, .2, .22], [62, 32, 16, 9, .7, .16]], { wash: [[60, 90, 30, 14, -.5, 'rgba(150,104,70,.9)', .5], [70, 48, 14, 9, .6, 'rgba(150,104,70,.9)', .30], [92, 50, 8, 7, 0, 'rgba(200,110,90,.9)', .55]] });
+      c.save(); c.filter = 'blur(8px)'; c.fillStyle = 'rgba(140,98,70,.42)'; c.beginPath(); c.ellipse(59, 42, 11, 8, .3, 0, TAU); c.fill(); c.restore();
+      if (shut) T.hair([[50, 42], [55, 47], [62, 47.5], [69, 43]], 2.6, SUMI, 1); else { const eye = P('M50.5 43 C54 35.5 65 35 69.5 43.5 C66 50 56 51 50.5 43Z'); c.fillStyle = SUMI; c.fill(eye); c.save(); c.clip(eye); c.fillStyle = 'rgba(120,58,34,.8)'; c.beginPath(); c.ellipse(60, 48, 7, 3.6, 0, 0, TAU); c.fill(); c.restore(); c.fillStyle = '#fff6e0'; c.beginPath(); c.arc(62.5, 40.5, 1.8, 0, TAU); c.fill(); T.hair([[46, 43], [53, 35], [62, 33.5], [71, 42.5]], 2.2, SUMI, 1); }
+      T.hair([[88, 46], [93, 47], [95.5, 51], [92, 54]], 2.0, '#8c3a2c', 1); T.hair([[91.5, 54], [90, 60], [84, 64], [77, 63.5]], 1.8, '#8c3a2c', .9); for (const [a, b, d, f] of [[83, 58, 66, 74], [84, 60, 73, 80], [82, 56, 62, 66]]) T.hair([[a, b], [(a + d) / 2 + 2, (b + f) / 2 - 2], [d, f]], .8, '#8d7a60', .8);
+      seed(12); for (let i = 0; i < 7; i++) T.hair([[40 - i * 3, 74 + i * 1.6], [36 - i * 3, 80 + i * 1.5], [29 - i * 3, 84 + i * 1.6]], 1.4, '#a58b6b', .5); T.all(q => q.restore());
+      c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.rect(shut * 512, 0, 512, 512); c.clip(); c.translate(shut * 512 - 2 * 5, 88 * 5); const q = c.createRadialGradient(0, 0, 44 * 5, 0, 0, 72 * 5); q.addColorStop(0, '#000'); q.addColorStop(.5, 'rgba(0,0,0,.5)'); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.beginPath(); c.arc(0, 0, 72 * 5, 0, TAU); c.fill(); c.restore(); }
+    return T;
   }
-  /* the waves: round backs one behind the other, dark lacquer with the ribs laid on in gold. The row repeats */
-  function waves() {
-    const W = 2048, H = 640, [c, x] = sheet(W, H); seed(44); const G = ['#e7b65a', '#d89a3e', '#f3cf85'], B = ['#27375c', '#22304f', '#2d4168'];
-    x.fillStyle = B[1]; x.fillRect(0, 330, W, H - 330);
-    [[118, 190, 8, 0], [250, 168, 9, .5], [372, 190, 8, .2], [500, 200, 8, .7]].forEach(([top, r0, n, off], row) => { for (let i = 0; i < n; i++) { const cx = (i + off) * W / n + ra(-16, 16), r = r0 * ra(.86, 1.08), cy = top + r * .94 + (row ? ra(-12, 12) : ra(0, 34)), s0 = Math.floor(R() * 1e9) + 1, col = B[(i + row) % 3];
-      for (const o of [-W, 0, W]) { if (cx + o + r < -9 || cx + o - r > W + 9) continue; seed(s0); const arc = (q, a0 = Math.PI * 1.02, a1 = Math.PI * 1.98) => Array.from({ length: 9 }, (_, j) => { const a = a0 + (a1 - a0) * j / 8; return [cx + o + Math.cos(a) * r * q, cy + Math.sin(a) * r * q * .94]; });
-        x.fillStyle = INK; x.beginPath(); x.ellipse(cx + o, cy, r + 6, r * .94 + 6, 0, 0, TAU); x.fill(); x.fillStyle = col; x.beginPath(); x.ellipse(cx + o, cy, r, r * .94, 0, 0, TAU); x.fill();
-        const m = 2 + (R() * 3 | 0); for (let q = 0; q < m; q++) pen(x, arc(.90 - q * .205, Math.PI * (1.03 + .03 * q)), [13, 8, 6, 5][q], { col: G[(q + i) % 3] }); if (R() < .3) { x.fillStyle = G[1]; x.beginPath(); x.ellipse(cx + o, cy - r * .10, r * .15, r * .14, 0, 0, TAU); x.fill(); } } } });
-    return c;
+  function drops_() {   // spray: a bead, and two little claws like the great wave's
+    const T = trio(384, 128), P = d => new Path2D(d); [P('M64 26 C88 26 100 48 98 72 C96 94 80 106 62 104 C42 102 30 86 32 64 C34 42 46 26 64 26Z'), P('M184 112 C164 88 164 48 190 26 C206 14 232 20 236 40 C238 56 222 64 212 54 C220 46 206 38 198 50 C188 66 190 92 184 112Z'), P('M330 112 C300 96 296 44 322 20 C336 40 348 84 330 112Z')].forEach(p => T.model(p, SHELL, 14, [])); return T;
   }
-  const DIGIT = [[1, [[0, -.40], [.21, -.20], [.21, .20], [0, .40], [-.21, .20], [-.21, -.20]]], [0, [[-.13, -.27], [-.05, -.34], [.03, -.40]], [[.03, -.40], [.03, .40]]], [0, [[-.20, -.22], [-.12, -.37], [.05, -.40], [.20, -.26], [.14, -.03], [-.05, .19], [-.20, .39]], [[-.20, .39], [.21, .39]]], [0, [[-.19, -.29], [-.04, -.41], [.15, -.33], [.16, -.13], [-.03, -.04]], [[-.03, -.04], [.17, .05], [.21, .23], [.06, .40], [-.12, .38], [-.22, .25]]], [0, [[.06, -.40], [-.24, .14]], [[-.24, .14], [.24, .14]], [[.10, -.10], [.10, .40]]], [0, [[.18, -.39], [-.15, -.39]], [[-.15, -.39], [-.18, -.06]], [[-.18, -.06], [.02, -.12], [.20, .01], [.20, .24], [.03, .40], [-.14, .37], [-.22, .27]]], [0, [[.13, -.41], [-.09, -.22], [-.21, .06], [-.18, .30], [0, .40], [.18, .30], [.20, .12], [.04, -.02], [-.13, .04], [-.21, .17]]], [0, [[-.21, -.39], [.21, -.39]], [[.21, -.39], [.04, -.02], [-.06, .40]]], [2], [0, [[-.13, .41], [.09, .22], [.21, -.06], [.18, -.30], [0, -.40], [-.18, -.30], [-.20, -.12], [-.04, .02], [.13, -.04], [.21, -.17]]]];
-  const RING = (cx, cy, rx, ry) => Array.from({ length: 12 }, (_, i) => [cx + Math.cos(i / 12 * TAU) * rx, cy + Math.sin(i / 12 * TAU) * ry]);
-  const DAY = paints({
-    isha: { s0: '#5a1a2a', s1: '#7d2430', s2: '#a63a34', moonc: '#f6cf7c', crat: '#e9b45a', halo: '#c9593c', star: [.8], mul: [.94, .92, .98], face: '#fff4de', low: '#f7dfc0', shadow: '#471222', foam: '#fff4de', fur: [1, .97, .96], moon: [1] },
-    fajr: { s0: '#4c2747', s1: '#7a3450', s2: '#b7545a', moonc: '#fbdcae', crat: '#eebf8b', halo: '#cf7468', star: [.45], mul: [1, .95, 1.02], face: '#fff4e4', low: '#fadfd0', shadow: '#3a1838', foam: '#fff4de', fur: [1, .97, .98], moon: [1] },
-    sunrise: { s0: '#81324a', s1: '#a84a48', s2: '#d0835a', moonc: '#ffe2a0', crat: '#fbd084', halo: '#dd9a62', star: [0], mul: [1.12, 1.05, 1], face: '#fff8e8', low: '#fde8c8', shadow: '#6d1f2c', foam: '#fff4de', fur: [1, 1, .98], moon: [1] },
-    dhuhr: { s0: '#86343a', s1: '#a0453f', s2: '#c07452', moonc: '#ffe6b0', crat: '#f8d490', halo: '#d08a5c', star: [0], mul: [1.22, 1.18, 1.14], face: '#fffaec', low: '#fdebd0', shadow: '#74201f', foam: '#fff4de', fur: [1, 1, 1], moon: [1] },
-    asr: { s0: '#7f3834', s1: '#a04f3a', s2: '#c57e4a', moonc: '#ffe0a0', crat: '#f8c97c', halo: '#d89550', star: [0], mul: [1.16, 1.08, .98], face: '#fff6e0', low: '#fce3bd', shadow: '#661f1a', foam: '#fff4de', fur: [1, .98, .93], moon: [1] },
-    maghrib: { s0: '#6b2038', s1: '#9c2f38', s2: '#d1573a', moonc: '#ffd388', crat: '#f6b765', halo: '#e2743f', star: [.25], mul: [1.02, .96, .98], face: '#fff3dc', low: '#fbdcb8', shadow: '#4d142a', foam: '#fff4de', fur: [1, .95, .92], moon: [1] },
-  }), tint = mixer(DAY);
-  let S, T, sq = [1, 1, 1, 1], sv = [0, 0, 0, 0], fresh = [1, 1, 1, 1], hits = [], plan = null, planned = '', drops = [], tapSeen = -99, perk = 0, perkv = 0, look = 0, runs = [], nextRun = 5;
-  const splash = (x, y, n, p, t) => { for (let i = 0; i < n; i++) drops.push({ x: x + rnd(-.03, .03), y, vx: rnd(-.32, .32) * p, vy: rnd(.35, .85) * p, s: rnd(.010, .024) * (.5 + .5 * p), t }); };
+  /* ---------- the sea ---------- */
+  const arcs = (cx, cy, r, sy, a0, a1, w) => Array.from({ length: 40 }, (_, j) => { const t = j / 39, a = a0 + (a1 - a0) * t, k = r * (1 + .018 * Math.sin(a * 3 + cx)); return [cx + Math.cos(a) * k, cy + Math.sin(a) * k * sy, w * (.25 + .95 * Math.pow(Math.sin(Math.PI * (.05 + .9 * t)), .7)) * (1 + .18 * Math.sin(t * 9 + cx))]; });
+  function sea() {
+    const W = 2048, H = 640, T = trio(W, H); seed(44); T.c.fillStyle = LAPIS[1]; T.c.fillRect(0, 330, W, H - 330); T.g.fillStyle = '#111'; T.g.fillRect(0, 330, W, H);
+    [[112, 210, 7, 0], [262, 180, 8, .5], [392, 200, 7, .2], [520, 210, 7, .7]].forEach(([top, r0, n, off], row) => { for (let i = 0; i < n; i++) { const cx = (i + off) * W / n + ra(-26, 26), r = r0 * ra(.76, 1.12), cy = top + r * .92 + ra(-16, 26), m = R() < .22 ? 1 : 2 + (R() * 3 | 0), col = LAPIS[(i * 2 + row + (R() < .3 ? 1 : 0)) % 4], s0 = Math.floor(R() * 1e9) + 1;
+      for (const o of [-W, 0, W]) { if (cx + o + r < -9 || cx + o - r > W + 9) continue; seed(s0); const p = new Path2D(); p.ellipse(cx + o, cy, r, r * .92, 0, 0, TAU); T.form(p, col, r * .5, { lift: .04, amp: .55 }); T.c.save(); T.c.clip(p); for (let q = 0; q < 5; q++) drag(T.c, arcs(cx + o, cy, r * ra(.3, .95), .92, Math.PI * 1.1, Math.PI * 1.9, 1).filter((_, z) => z % 8 === 0), r * .12, q & 1 ? '#3a78a6' : '#16355f', .6); T.c.restore();
+        for (let q = 0; q < m; q++) T.rib(arcs(cx + o, cy, r * (.93 - q * .20), .92, Math.PI * (1.02 + .035 * q), Math.PI * (1.98 - .035 * q), [17, 10, 8, 6][q]), GOLD, { base: .34 }); } } });
+    return T;
+  }
+  function breaker() {   // the great wave, after Korin: strands from the foot over the back to the lip, and the lip breaking into claws
+    const Z = 2, T = trio(1280, 1024), A_ = [[700, 530], [640, 370], [574, 214], [474, 100], [352, 50], [232, 78], [150, 176]], B = [[10, 512], [176, 474], [312, 398], [378, 290], [362, 214], [312, 186], [250, 214]], z = L => L.map(([a, b, w]) => [a * Z, b * Z, w * Z]); seed(8);
+    const strand = k => curve(A_.map((a, i) => { const e = Math.pow(k, 1 + .25 * Math.sin(i * 1.7)); return [a[0] + (B[i][0] - a[0]) * e, a[1] + (B[i][1] - a[1]) * e]; }), false, 16);
+    const back = T.form(z([...strand(0).map(p => [...p, 0]), ...strand(1).reverse().map(p => [...p, 0])]), LAPIS[0], 150, { lift: .05, amp: .7 }); T.c.save(); T.c.clip(back); for (let i = 0; i < 12; i++) drag(T.c, z(strand((i + .5) / 12).map(p => [...p, 0])).filter((_, q) => q % 12 === 0), 44, [LAPIS[1], '#2c6aa0', LAPIS[2], '#15325c'][i % 4], .5); T.c.restore();
+    const pull = (k, w, s0, s1) => { const o = strand(k), L = []; for (let i = Math.max(0, s0 * o.length | 0); i < o.length * s1; i++) { const t = (i / o.length - s0) / (s1 - s0); L.push([o[i][0], o[i][1], Math.max(.8, w * (.18 + Math.pow(Math.sin(Math.PI * Math.min(1, t * .9 + .06)), .8)) * (1 + .16 * Math.sin(i * .16 + w)))]); } T.rib(z(L), GOLD, { base: .42 }); };
+    [[.0, 26, 0, 1], [.13, 6, .22, .97], [.25, 14, .16, .97], [.37, 5, .10, .9], [.48, 11, .24, .97], [.58, 4, .2, .8], [.68, 8, .06, .97], [.79, 4, .30, .9], [.89, 6, .12, .95], [1, 13, .04, 1]].forEach(q => pull(...q));
+    const foam = (k, at, tw, l, w, roll) => { const o = strand(k), e = Math.min(o.length - 2, at * o.length | 0), N = 60, L = [[...o[e], w * .22]]; let a = Math.atan2(o[e + 1][1] - o[e - 2][1], o[e + 1][0] - o[e - 2][0]) + tw, [m, n] = o[e]; for (let s = 1; s <= N; s++) { const t = s / N; a -= (.35 + roll * Math.pow(Math.max(0, t - .28), .85) * 1.9) / N; const st = l / N * (1.25 - .80 * t); m += Math.cos(a) * st; n += Math.sin(a) * st; L.push([m, n, w * (.22 + .78 * Math.pow(Math.min(1, t / .46), 1.3)) * (t > .62 ? 1 - .72 * (t - .62) / .38 : 1)]); } T.rib(z(L), SHELL, { metal: 0, base: .5, amp: 1.5 }); };
+    for (const q of [[.80, .985, .10, 62, 9, 6.6], [1, .95, -.1, 40, 7, 6.6], [.56, .985, .30, 132, 24, 6.2], [.0, .84, .30, 96, 12, 6.4], [.22, .985, .62, 236, 42, 5.9], [.40, .985, .15, 56, 9, 6.6], [.66, .985, .05, 44, 7, 6.7], [.04, .985, .85, 172, 29, 6.1], [.12, .985, .20, 52, 8, 6.6]]) foam(...q);
+    return T;
+  }
+  const DIGIT = [[1], [0, [[-.13, -.27], [-.05, -.34], [.03, -.40]], [[.03, -.40], [.03, .40]]], [0, [[-.20, -.22], [-.12, -.37], [.05, -.40], [.20, -.26], [.14, -.03], [-.05, .19], [-.20, .39]], [[-.20, .39], [.21, .39]]], [0, [[-.19, -.29], [-.04, -.41], [.15, -.33], [.16, -.13], [-.03, -.04]], [[-.03, -.04], [.17, .05], [.21, .23], [.06, .40], [-.12, .38], [-.22, .25]]], [0, [[.06, -.40], [-.24, .14]], [[-.24, .14], [.24, .14]], [[.10, -.10], [.10, .40]]], [0, [[.18, -.39], [-.15, -.39]], [[-.15, -.39], [-.18, -.06]], [[-.18, -.06], [.02, -.12], [.20, .01], [.20, .24], [.03, .40], [-.14, .37], [-.22, .27]]], [0, [[.13, -.41], [-.09, -.22], [-.21, .06], [-.18, .30], [0, .40], [.18, .30], [.20, .12], [.04, -.02], [-.13, .04], [-.21, .17]]], [0, [[-.21, -.39], [.21, -.39]], [[.21, -.39], [.04, -.02], [-.06, .40]]], [2], [0, [[-.13, .41], [.09, .22], [.21, -.06], [.18, -.30], [0, -.40], [-.18, -.30], [-.20, -.12], [-.04, .02], [.13, -.04], [.21, -.17]]]];
+  const RING = (cx, cy, rx, ry) => curve(Array.from({ length: 12 }, (_, i) => [cx + Math.cos(i / 12 * TAU) * rx, cy + Math.sin(i / 12 * TAU) * ry]), true, 10);
+  /* ---------- the lamp ---------- */
+  const LAMP = `
+uniform vec3 uLamp,tint;
+vec3 lit(vec3 c,vec3 N,float metal,vec2 p){vec3 L=normalize(vec3(uLamp.xy-p,uLamp.z)),H=normalize(L+vec3(0.,0.,1.));float d=max(dot(N,L),0.),s=max(dot(N,H),0.);
+  vec3 a=c*(.66+.60*d)+vec3(.05,.045,.035)*pow(s,14.),b=c*(.26+.66*d)+vec3(1.,.76,.42)*(.46*pow(s,26.)+.17*pow(s,5.));return mix(a,b,metal)*tint;}`;
+  // the leaf: squares laid by hand, one over the edge of the next, rubbed through here and there to the red clay
+  const LEAFS = LAMP + `
+out vec4 o;uniform vec4 uMoon;
+void main(){vec2 p=gl_FragCoord.xy/uRes.y,q=p*rot(.012);float s=.168;q.y+=.004*sin(q.x*9.);vec2 g=q/s+vec2(.31,.17);g.x+=.5*step(1.,mod(g.y,2.))*0.;vec2 id=floor(g),f=fract(g),h=hash2(id+5.);
+  float tone=.90+.13*h.x+.10*(noise(p*vec2(3.,5.))-.5)+.05*(noise(p*vec2(60.,210.))-.5)+.05*(noise(p*vec2(190.,44.)+9.)-.5);
+  vec2 e=f*s+.0035*(vec2(noise(p*38.),noise(p*38.+7.))-.5);float seam=max(smoothstep(.0085,.0070,e.x),smoothstep(.0085,.0070,e.y)),edge=max(smoothstep(.0014,.0004,abs(e.x-.0078)),smoothstep(.0014,.0004,abs(e.y-.0078)));
+  vec3 c=vec3(.86,.655,.29)*tone;c*=1.+.085*seam;c=mix(c,vec3(.52,.33,.12),.34*edge*smoothstep(.25,.6,noise(p*vec2(17.,23.))));
+  float near_=smoothstep(.040,.0,min(min(e.x,s-e.x),min(e.y,s-e.y))),tn=noise(p*vec2(3.1,4.3)+31.)*.50+noise(p*vec2(34.,41.))*.20+noise(p*vec2(120.,96.))*.12+.20*near_,far_=smoothstep(.0,.16,length(max(abs(p-vec2(uRes.x/uRes.y*.5,.64))-vec2(.66,.24),0.))),rub=smoothstep(.700,.712,tn)*far_;c=mix(c,vec3(.62,.37,.16)*(.88+.24*noise(p*vec2(80.,300.))),rub*.60);
+  /* an old silver moon, gone dark at the rim as silver does */
+  if(uMoon.z>0.){vec2 m=(p-uMoon.xy)/uMoon.z;float r=length(m);vec3 S=mix(vec3(1.,.985,.93),vec3(.52,.47,.44),smoothstep(.55,1.10,r+.42*(noise(m*2.6+3.)-.5)))*(.93+.12*noise(m*vec2(30.,9.)));float hh=hash(floor((p+.02)/s*1.3)+2.);S*=.95+.09*hh;c=mix(c,vec3(.30,.18,.08),.55*smoothstep(1.022,1.0,r));c=mix(c,S,smoothstep(1.,.994,r));}
+  o=vec4(c,1.);}`;
+  const GROUND = LAMP + `
+out vec4 o;uniform sampler2D uP;
+void main(){vec2 px=gl_FragCoord.xy,p=px/uRes.y;vec3 c=texture(uP,px/uRes).rgb;vec2 w=vec2(noise(p*vec2(8.,6.))-.5,noise(p*vec2(7.,9.)+4.)-.5)*.34;vec2 id=floor((p*rot(.012))/.168+vec2(.31,.17));w+=(hash2(id+11.)-.5)*.13;
+  float d=length((p-uLamp.xy)*vec2(.62,.9));c=lit(c,normalize(vec3(w,1.)),.72,p)*(1.10-.24*smoothstep(.25,1.45,d));float mx=max(c.r,max(c.g,c.b));c=mix(c,vec3(1.,.93,.74),smoothstep(.72,1.5,mx)*.62);c=min(c,vec3(1.,.95,.80));o=vec4(c+dither(px),1.);}`;
+  const RAISEDV = `#version 300 es
+precision highp float;in vec2 a;in vec2 b;in vec2 r;out vec2 v,q,t;uniform vec2 uRes;void main(){v=b;q=a;t=r;gl_Position=vec4(a*uRes.y/uRes*2.-1.,0.,1.);}`;
+  const RAISED = LAMP + `
+in vec2 v,q,t;out vec4 o;uniform sampler2D uP,uN;uniform vec4 uCut;uniform float uFlat,uFade,uFar;uniform vec3 far;
+void main(){vec2 uv=uCut.xy+v*uCut.zw;vec4 c=texture(uP,uv);if(c.a<.01)discard;if(uFlat>0.){float a=c.a*uFlat;o=vec4(vec3(.10,.045,.02)*a,a);return;}vec4 n=texture(uN,uv);vec2 m=n.xy*2.-1.;m=vec2(m.x*t.x-m.y*t.y,m.x*t.y+m.y*t.x);float z=sqrt(max(.04,1.-dot(m,m)));vec3 k=c.rgb/c.a;
+  k*=.95+.10*noise(uv*vec2(620.,410.));k=lit(k,normalize(vec3(m,z)),n.b,q);k=mix(k,far*tint,uFar);k*=1.-.60*uPk*smoothstep(.17,.07,q.y);float a=c.a*uFade;o=vec4(k*a,a);}`;
+  // black lacquer, poured: a round shoulder, a deep still face, the lamp in it, and the gold of the screen coming back along its foot
+  const LACQUER = LAMP + `
+out vec4 o;uniform vec4 uXs,uSq,uNew;
+float pick(vec4 v,float x){return x<0.?(x<-uBox.w?v.x:v.y):(x<uBox.w?v.z:v.w);}
+float at(sampler2D s,vec2 q){return texture(s,vec2(q.x,-q.y)/uSpan+.5).r+length(max(abs(q)-uSpan*.49,0.));}
+float D(vec2 q,float x){float mid=step(abs(x),.20),c=pick(uXs,x),sy=mix(pick(uSq,x),1.,mid),sx=min(1.16,1./sqrt(sy));q=vec2((q.x-c*(1.-mid))/sx+c*(1.-mid),(q.y+.5)/sy-.5);return (max(pick(uNew,x),mid)>.5?at(uB,q):at(uA,q))*min(1.,sy*1.2);}
+float dome(float d){float k=clamp(-d/.034,0.,1.);return sqrt(1.-(1.-k)*(1.-k));}
+void main(){vec2 q=(gl_FragCoord.xy-uBox.xy)/uBox.z,p=gl_FragCoord.xy/uRes.y;if(abs(q.x)>uSpan.x*.5||abs(q.y)>1.)discard;float aa=.75/uBox.z,d=D(q,q.x);
+  vec2 sh=(uLamp.xy-uBox.xy/uRes.y);float s=D(q+normalize(sh+vec2(0.,.4))*.034,q.x),S=smoothstep(.022,-.020,s)*.50;vec4 r=vec4(vec3(.16,.075,.02)*S,S);
+  float a=smoothstep(aa,-aa,d);if(a>0.){float e=.012;vec2 g=vec2(D(q+vec2(e,0.),q.x)-D(q-vec2(e,0.),q.x),D(q+vec2(0.,e),q.x)-D(q-vec2(0.,e),q.x))/(2.*e);float k=clamp(1.+d/.034,0.,1.);k*=k;vec3 N=normalize(vec3(g*k*1.25,1.-.55*k));N.xy+=.030*(vec2(noise(q*4.),noise(q*4.+8.))-.5);N=normalize(N);
+    vec3 L=normalize(vec3(uLamp.xy-p,uLamp.z)),H=normalize(L+vec3(0.,0.,1.));float sp=max(dot(N,H),0.),fr=pow(1.-N.z,1.5);
+    vec3 c=vec3(.030,.016,.014)+vec3(.16,.030,.016)*(.25+.75*max(dot(N,L),0.))*.34;c+=vec3(.92,.66,.28)*fr*smoothstep(.1,-.8,N.y)*.75;c+=vec3(1.,.93,.78)*(smoothstep(.975,.992,sp)*.80*k+.26*pow(sp,18.)*k);{vec2 gn=normalize(g+1e-5),lv=normalize(uLamp.xy-p);float on=max(dot(gn,lv),0.);c+=vec3(1.,.80,.52)*smoothstep(.0085,.0035,abs(d+.043+.003*sin(q.y*23.+q.x*17.)))*smoothstep(.35,.95,on)*exp(-dot(uLamp.xy-p,uLamp.xy-p)*.55)*.70;}c+=vec3(0.)+vec3(.30,.20,.12)*pow(max(dot(normalize(vec3(-.55,.62,.62)),N),0.),30.)*k;
+    r=vec4(c*mix(vec3(1.),tint,.5)*a,a)+r*(1.-a);}
+  o=r*uK;}`;
+  // where the page writes its list the screen has a door of plain lacquer, with a gold edge
+  const DOOR = LAMP + `
+out vec4 o;uniform vec2 uEdge;
+void main(){vec2 p=gl_FragCoord.xy/uRes.y;float d=uEdge.y>.5?uEdge.x-p.y:p.x-uEdge.x,a=smoothstep(-.001,.001,d),sh=smoothstep(-.05,0.,d)*.45*(1.-a);if(a+sh<.004)discard;float g=smoothstep(.0085,.0075,d);
+  vec3 c=vec3(.070,.030,.026)+vec3(.10,.045,.028)*exp(-dot((p-uLamp.xy)*vec2(1.4,.9),(p-uLamp.xy)*vec2(1.4,.9))*1.6)+.006*noise(p*vec2(4.,120.));c=mix(c,lit(vec3(.86,.655,.29),normalize(vec3(.5*sin(d*700.),.0,1.)),1.,p),g*step(d,.0085));c*=mix(vec3(1.),tint,.5);o=vec4(c*a+vec3(.05,.02,.01)*sh,a+sh);}`;
+  const NIGHT = `
+out vec4 o;void main(){vec3 cW=vec3(.075,.030,.026);float a=.955*smoothstep(0.,1.,uDim),b=.95*smoothstep(.10,.62,1.-hush(gl_FragCoord.xy))*step(1.,uCalm.z);o=vec4(cW*.25*a+cW*b*(1.-a),a+b*(1.-a));}`;
+  const DAY = paints({ isha: { tint: [1.02, .93, .84] }, fajr: { tint: [.90, .86, .86] }, sunrise: { tint: [1.06, .97, .88] }, dhuhr: { tint: [1.08, 1.05, 1.0] }, asr: { tint: [1.08, .99, .86] }, maghrib: { tint: [1.0, .84, .72] } }), tint = mixer(DAY);
+  let T, LE, GR, RA, LQ, DO, NI, still, stillK = '', mesh, buf = new Float32Array(56 * 12), sq = [1, 1, 1, 1], sv = [0, 0, 0, 0], fresh = [1, 1, 1, 1], plan = null, planned = '', dent = [0, -9], aim = null, drops = [], tapSeen = -99, perk = 0, perkv = 0, look = 0, runs = [], nextRun = 5;
+  const splash = (x, y, n, p, t) => { for (let i = 0; i < n; i++) drops.push({ k: Math.random() * 3 | 0, sp: rnd(-3, 3), x: x + rnd(-.03, .03), y, vx: rnd(-.32, .32) * p, vy: rnd(.35, .85) * p, lo: y - .025, s: rnd(.014, .040) * (.45 + .55 * p) * Math.pow(Math.random(), .5), t }); };
+  const NAMES = ['run', 'sit', 'head', 'sea', 'wave', 'drop'];
   return {
     font: '400 $px "Zen Antique"', gap: .13, colonGap: .40, morphTime: .01, stagger: 0, sharp: 2,
-    glyph(x, d, slot, cx, cy, h) { const [kind, ...L] = DIGIT[d]; x.save(); x.translate(cx, cy); x.strokeStyle = '#fff'; x.lineWidth = h * .175; x.lineCap = x.lineJoin = 'round'; const go = (P, shut) => { trace(x, P.map(([a, b]) => [a * h, b * h * 1.02]), shut); x.stroke(); };
-      if (kind === 1) go(curve(RING(0, 0, .215, .405), true, 10), true); else if (kind === 2) { go(curve(RING(0, -.205, .155, .20), true, 10), true); go(curve(RING(0, .195, .205, .212), true, 10), true); } else for (const P of L) go(P.length > 2 ? curve(P, false, 18) : P); x.restore(); },
+    glyph(x, d, slot, cx, cy, h) { const [kind, ...L] = DIGIT[d]; x.save(); x.translate(cx, cy); x.strokeStyle = '#fff'; x.lineWidth = h * .178; x.lineCap = x.lineJoin = 'round'; const go = (P, shut) => { trace(x, P.map(([a, b]) => [a * h, b * h * 1.02]), shut); x.stroke(); }; if (kind === 1) go(RING(0, 0, .215, .405), true); else if (kind === 2) { go(RING(0, -.205, .155, .20), true); go(RING(0, .195, .205, .212), true); } else for (const P of L) go(P.length > 2 ? curve(P, false, 18) : P); x.restore(); },
     colon(x, cx, cy, h) { x.fillStyle = '#fff'; for (const s of [-1, 1]) { x.beginPath(); x.arc(cx, cy + s * h * .19, h * .085, 0, TAU); x.fill(); } },
-    digits(k, d, s, old, clock) { fresh = old === null ? [1, 1, 1, 1] : clock.changed.map(c => c ? 0 : 1); hits = []; },
-    async init(k) { S = stage(k); T = await pictures(k, 'urushi', ['run', 'sit', 'head', 'waves', 'bits']); repeatX(k.gl, T.waves); },
-    paint: () => ({ run: runner(), sit: sitter(), head: head(), waves: waves(), bits: bits() }),
-    enter() { tint.reset(); drops = []; runs = []; plan = null; planned = ''; sq = [1, 1, 1, 1]; sv = [0, 0, 0, 0]; fresh = [1, 1, 1, 1]; },
+    digits(k, d, s, old, clock) { fresh = old === null ? [1, 1, 1, 1] : clock.changed.map(c => c ? 0 : 1); },
+    async init(k) { LE = k.quad(LEAFS); GR = k.quad(GROUND); RA = k.program(RAISEDV, RAISED, ['a', 'b', 'r']); LQ = k.quad(LACQUER); DO = k.quad(DOOR); NI = k.quad(NIGHT); still = k.target(1); if (!LE || !GR || !RA || !LQ || !DO || !NI) throw new Error('urushi'); mesh = k.mesh([['a', 2], ['b', 2], ['r', 2]], buf, true); T = await pictures(k, 'urushi', [...NAMES, ...NAMES.map(n => n + 'N')]); for (const n of ['sea', 'seaN']) repeatX(k.gl, T[n]); },
+    paint: () => { const o = {}; for (const [n, f] of [['run', runner], ['sit', sitter], ['head', head], ['sea', sea], ['wave', breaker], ['drop', drops_]]) { const t = f(); o[n] = t.col; o[n + 'N'] = t.relief(n === 'run' ? 5 : n === 'sea' || n === 'wave' ? 7 : 11); } return o; },
+    enter() { tint.reset(); drops = []; runs = []; plan = null; planned = ''; sq = [1, 1, 1, 1]; sv = [0, 0, 0, 0]; fresh = [1, 1, 1, 1]; stillK = ''; },
     frame(k, f) {
-      const h = f.H, t = f.t, dt = Math.min(.05, f.dt), pk = k.smooth(0, 1, f.pk), F = [f.box[0] / h, f.box[1] / h, f.box[2] / h], C = tint.at(k, f), A = f.W / h, tall = A < 1, U = tall ? .62 : 1, slot = i => F[0] + k.xs[i] * F[2], foot = F[1] - .5 * F[2], top = i => foot + F[2] * Math.min(1.15, sq[i]);
-      S.sky(f, C, { moon: tall ? [A * .76, k.mix(.86, .925, pk), k.mix(.085, .042, pk), 3] : [k.mix(A - .30, A * .47, pk), k.mix(.35, .215, pk), k.mix(.205, .13, pk), 3] });
-      const rows = [[.255, .30, 1.45, .0050, .010, 1.0, .52], [.185, .34, 1.70, .0090, .013, 3.1, .22], [.085, .40, 2.05, .0150, .016, 5.0, 0]], hush_ = { sea: C.s2 }, sea = i => { const [y, hh, w, dr, am, ph, mx] = rows[i]; S.sea(T.waves, f, A, y * (tall ? .8 : 1), hh, w, dr, am, ph, { ...hush_, mix: mx }); }, crest = (i, x) => rows[i][0] * (tall ? .8 : 1) + swell(x, t, rows[i][4], rows[i][5]) + .055 * rows[i][1];
-      const hare = (x, y, z, ph, o = {}) => { const i = Math.floor((ph % 1 + 1) % 1 * FR) % FR; S.quad(T.run, x, y, z * FW / FH, z, { cut: [(i % FC) / FC, (i / FC | 0) / (FR / FC), 1 / FC, FC / FR], px: .52, py: .90, mul: C.fur, ...o }); };
+      const g = k.gl, h = f.H, t = f.t, dt = Math.min(.05, f.dt), pk = k.smooth(0, 1, f.pk), F = [f.box[0] / h, f.box[1] / h, f.box[2] / h], C = tint.at(k, f), A = f.W / h, tall = A < 1, U = tall ? .62 : 1, slot = i => F[0] + k.xs[i] * F[2], foot = F[1] - .5 * F[2], top = i => foot + F[2] * Math.min(1.15, sq[i]);
+      const lamp = [A * (.46 + .34 * Math.sin(t * .13)), .98 + .16 * Math.sin(t * .19 + 1), .62], K = { uLamp: lamp, tint: C.tint }, moon = tall ? [A * .76, k.mix(.875, .935, pk), k.mix(.075, .040, pk), 1] : [A - .285, .40, .185, 1];
+      const send = (n, name, o) => { const V = { ...K, uP: T[name], uN: T[name + 'N'], uCut: o.cut || [0, 0, 1, 1], uFade: o.fade ?? 1, uFar: o.far || 0, far: [.80, .60, .27] }; mesh.set(buf.subarray(0, n * 6), n); if (o.cast) { k.use(RA, { ...V, uFlat: o.cast }); } else k.use(RA, { ...V, uFlat: 0 }); mesh.draw(g.TRIANGLE_STRIP); };
+      const quad = (name, x, y, w, hh, o = {}) => { const a = o.rot || 0, c = Math.cos(a), s = Math.sin(a), px = o.px ?? .5, py = o.py ?? .5, lay = (dx, dy, oo) => { let i = 0; for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const Y = (py - v) * hh, X = (u - px) * w; buf[i++] = x + dx + c * X - s * Y; buf[i++] = y + dy + s * X + c * Y; buf[i++] = u; buf[i++] = v; buf[i++] = c; buf[i++] = s; } send(4, name, oo); }; const lift = o.lift ?? .012, sx = (x - lamp[0]) * lift, sy = -lift * 1.1; if (lift) lay(sx, sy, { ...o, cast: .42 }); lay(0, 0, o); };
+      // the leaf is laid once for a size of screen
+      const key = f.W + 'x' + f.H + moon.join(); k.blend(null); if (key !== stillK || still.w !== f.W) { stillK = key; k.into(still); k.use(LE, { ...K, uMoon: moon }); k.fill(); } k.into(null); k.use(GR, { ...K, uP: still.t }); k.fill(); k.blend('over'); if (f.dim < .995) {
+      const rows = [[.235, .30, 1.60, .0050, .008, 1.0, .30], [.165, .35, 1.95, .0085, .012, 3.1, .10], [.060, .42, 2.35, .0140, .015, 5.0, 0]], ky = tall ? .85 : 1, dip = x => { const e = t - dent[1]; if (e > 1.6) return 0; const d = (x - dent[0]) / .11; return -.050 * Math.exp(-d * d) * Math.exp(-e * 2.6) * Math.cos(e * 9); }, crest = (i, x) => rows[i][0] * ky + swell(x, t, rows[i][4], rows[i][5]) + .055 * rows[i][1];
+      const sea = i => { const [y, hh, w, dr, am, ph, mx] = rows[i], N = 40, lay = (dy, o) => { let q = 0; for (let j = 0; j < N; j++) { const s = j / (N - 1), x = -.05 + s * (A + .1), Y = y * ky + swell(x, t, am, ph) + dip(x) + dy, u = (t * dr + ph) % 1 + (x) / w; for (const v of [0, 1]) { buf[q++] = x; buf[q++] = Y + (v ? -.70 : .30) * hh; buf[q++] = u; buf[q++] = v; buf[q++] = 1; buf[q++] = 0; } } send(N * 2, 'sea', o); }; lay(.010, { cast: .34 }); lay(0, { far: mx }); };
+      const hare = (x, y, z, ph, o = {}) => { const i = Math.floor((ph % 1 + 1) % 1 * FR) % FR; quad('run', x, y, z * FW / FH, z, { cut: [(i % FC) / FC, (i / FC | 0) / (FR / FC), 1 / FC, FC / FR], px: .52, py: .90, lift: .02, ...o }); };
+      // others run along the far swell; they come up out of it and go back into it, clear of the one that watches
+      const R0 = tall ? -.15 : .66, R1 = tall ? A + .15 : A - .46;
+      if (t > nextRun) { nextRun = t + rnd(17, 32); const n = Math.random() < .5 ? 2 : 1; for (let i = 0; i < n; i++) runs.push({ t0: t + i * .75, z: rnd(.125, .145), v: .27 }); } runs = runs.filter(r => (t - r.t0) * r.v < R1 - R0);
+      for (const r of runs) { const go = (t - r.t0) * r.v; if (go < 0) continue; const x = R0 + go, L = r.v * .66, n = Math.floor(go / L), u = go / L - n, air = u < .70 ? u / .70 : -1, X0 = R0 + n * L, X1 = X0 + L * .70, ends = tall ? 0 : .17 * (1 - k.smooth(0, .10, go) * k.smooth(0, .12, R1 - x)), y = (air >= 0 ? k.mix(crest(0, X0), crest(0, X1), air) + .30 * air * (1 - air) : crest(0, x)) - ends, sl = air >= 0 ? .55 * (1 - 2 * air) : 0; if (r.n !== n) { splash(x + .02, crest(0, x) - ends * .3, 6, .6, t); } r.n = n; hare(x, y + .012, r.z, air >= 0 ? .04 + .62 * air : .66 + .38 * (u - .70) / .30, { rot: sl * .55 }); }
       sea(0);
-      /* now and then a hare or two go by, far out, over the tops of the waves */
-      if (t > nextRun) { nextRun = t + rnd(17, 32); const n = Math.random() < .5 ? 2 : 1; for (let i = 0; i < n; i++) runs.push({ t0: t + i * .75, z: rnd(.105, .125), v: .27 }); }
-      runs = runs.filter(r => (t - r.t0) * r.v < A + .5);
-      for (const r of runs) { const go = (t - r.t0) * r.v; if (go < 0) continue; const x = -.2 + go, L = r.v * .66, n = Math.floor(x / L), u = x / L - n, air = u < .70 ? u / .70 : -1, X0 = n * L, X1 = X0 + L * .70, y = air >= 0 ? k.mix(crest(0, X0), crest(0, X1), air) + .30 * air * (1 - air) : crest(0, x), sl = air >= 0 ? .55 * (1 - 2 * air) : 0; if (r.n !== n && r.n !== undefined && x > 0 && x < A) splash(x, y, 3, .35, t); r.n = n; hare(x, y - .010, r.z, air >= 0 ? .04 + .62 * air : .66 + .38 * (u - .70) / .30, { rot: sl * .55 }); }
+      if (!tall) { const z = k.mix(.60, .50, pk); quad('wave', A - .25 * z + .010 * Math.sin(t * .23), .02 + .012 * Math.sin(t * .37), z * 1.25, z, { py: .93, rot: .020 * Math.sin(t * .31), lift: .03 }); }
       sea(1);
-      /* the figures, soft as rice cake: a spring each */
       for (let i = 0; i < 4; i++) { const p = plan && plan.stops.find(q => q.i === i && plan.at >= q.t0 && plan.at < q.t0 + .15); if (p) { const u = (plan.at - p.t0) / .15; sq[i] = k.mix(1, .24, 1 - (1 - u) * (1 - u)); sv[i] = 0; } else for (let z = 0; z < 2; z++) { sv[i] += ((1 - sq[i]) * 210 - sv[i] * 15) * dt / 2; sq[i] += sv[i] * dt / 2; } sq[i] = k.clamp(sq[i], .2, 1.18); }
-      S.figures(f, { uSq: sq, uHop: [0, 0, 0, 0], uNew: fresh, uFront: [-9, -9, -9, -9], uFat: 0 });
-      /* ---------- the minute: up out of the sea, onto each figure that is due, and away ---------- */
-      const left = nowIn(), GO = .85, HOP = .62, HOLD = .15, a0 = hhmm(0), a1 = hhmm(60000);
-      if (left < GO + .3 && planned !== a1) { planned = a1; const L = [0, 1, 2, 3].filter(i => a0[i] !== a1[i]); plan = { stops: L.map((i, n) => ({ i, t0: n * HOP })), at: -left }; }
-      if (plan) {
-        plan.at = f.turn >= 0 && f.turn < 20 && left > 30 ? f.turn : Math.min(0, -left); const P = plan.stops, a = plan.at, last = P[P.length - 1];
-        for (const p of P) if (!p.done && a >= p.t0 + HOLD * .8 && f.turn < 20 && f.turn >= 0) { p.done = 1; fresh[p.i] = 1; perkv += 5; }
-        const leg = (x0, y0, x1, y1, u, ap) => { const y = y0 + (y1 - y0) * u + 4 * ap * u * (1 - u), dy = (y1 - y0) + 4 * ap * (1 - 2 * u); return [x0 + (x1 - x0) * u, y, Math.atan2(dy, Math.abs(x1 - x0) * 2.4 + .3)]; }, z = .20 * U * (F[2] / .40);
-        let q = null; const x0 = slot(P[0].i) - .62 * U, y0 = crest(2, x0) - .06, full = foot + F[2];
-        if (a < 0 && a > -GO) { const u = 1 + a / GO; if (!plan.up && u > .02) { plan.up = 1; splash(x0, y0 + .05, 12, .8, t); } q = [...leg(x0, y0, slot(P[0].i), full, u, .07), .04 + .60 * u]; }
-        else for (let n = 0; n < P.length; n++) { const p = P[n], e = a - p.t0; if (e < 0) break; if (e < HOLD) q = [slot(p.i), top(p.i), 0, .64 + .34 * e / HOLD]; else if (P[n + 1] && e < HOP) { const u = (e - HOLD) / (HOP - HOLD); q = [...leg(slot(p.i), foot + F[2] * .35, slot(P[n + 1].i), full, u, .05), .98 + .66 * u]; } }
-        if (a > last.t0 + HOLD) { const u = (a - last.t0 - HOLD) / 1.05, x1 = Math.min(A - .16, slot(last.i) + .52 * U); if (u < 1) q = [...leg(slot(last.i), foot + F[2] * .35, x1, crest(2, x1) - .10, u, .16), .98 + .66 * u]; else { splash(x1, crest(2, x1), 16, 1, t); plan = null; } }
-        if (q) hare(q[0], q[1] - .012, z, q[3], { rot: q[2] * .55 }); look += ((q ? 1 : 0) - look) * Math.min(1, dt * 5); if (plan && a > 9) plan = null;
-      } else look += (0 - look) * Math.min(1, dt * 1.5);
-      sea(2);
+      k.use(LQ, { ...K, uXs: k.xs, uSq: sq, uNew: fresh }); g.enable(g.SCISSOR_TEST); g.scissor(0, Math.max(0, Math.floor(f.box[1] - f.box[2] * .75)), f.W, Math.ceil(f.box[2] * 1.5)); k.fill(); g.disable(g.SCISSOR_TEST);
       /* ---------- the one that sits and watches ---------- */
       perkv += (-90 * perk - 7 * perkv) * dt; perk += perkv * dt;
-      const z = .40 * U * k.mix(1, .70, pk), X = k.mix(.06, .03, pk) * U, br = .5 + .5 * Math.sin(t * 1.25), roll = swell(X + .15, t, .016, 5) * .7, Y = k.mix(.045, .02, pk) + roll, w = z * 256 / 224, B = (u, v) => [X + u / 256 * w, Y + (217 - v) / 224 * z * (1 + .010 * br)];
-      const tw = s => Math.max(0, Math.sin(t * .37 + s) - .86) / .14 * Math.sin(t * 13 + s) * .12, nod = .05 * Math.sin(t * .31) + .03 * Math.sin(t * .73 + 1) + .15 * look + .05 * perk, hp = B(202, 84), ear = (px, py, rot, cut) => { const c = Math.cos(nod), s = Math.sin(nod), dx = px * w / 256, dy = py * w / 256; S.quad(T.sit, hp[0] + c * dx - s * dy, hp[1] + s * dx + c * dy, 128 / 256 * w, 160 / 256 * w, { cut, px: .46, py: .93, rot: nod + rot, mul: C.fur }); };
-      S.quad(T.sit, X, Y, w, z * (1 + .010 * br), { cut: [0, 0, 1, 896 / 1536], px: 0, py: 217 / 224, mul: C.fur });
-      ear(4, 26, -.10 + .06 * Math.sin(t * .5 + 1) - .10 * look + tw(2) - .10 * perk, [.5, 896 / 1536, .5, 640 / 1536]); ear(-6, 24, .42 + .07 * Math.sin(t * .43) - .28 * look + tw(0) + .14 * perk, [0, 896 / 1536, .5, 640 / 1536]);
-      const bl = (t * .21) % 1 > .965 || (t * .083) % 1 > .985; S.quad(T.head, hp[0], hp[1], 102.4 / 256 * w, 102.4 / 256 * w, { cut: [bl ? .5 : 0, 0, .5, 1], px: .32, py: .60, rot: nod, mul: C.fur });
-      /* spray */
-      for (const q of drops) { q.vy -= 1.9 * dt; q.x += q.vx * dt; q.y += q.vy * dt; } drops = drops.filter(q => t - q.t < 1.4 && q.y > .02);
-      for (const q of drops) S.quad(T.bits, q.x, q.y, q.s, q.s * 1.15, { cut: BIT(0), rot: Math.atan2(q.vy, q.vx) + 1.57, mul: C.moonc, fade: Math.min(1, (1.4 - (t - q.t)) * 3) });
+      const z = .37 * U * k.mix(1, .74, pk), X = k.mix(.035, .015, pk) * U, br = .9 + .9 * Math.sin(t * 1.25), Y = crest(2, X + .20) - .052 * k.mix(1, .8, pk), w = z * 256 / 224, B = (u, v) => [X + u / 256 * w, Y + (217 - v) / 224 * z * (1 + .010 * br)];
+      const tw = s => Math.max(0, Math.sin(t * .8 + s) - .80) / .20 * Math.sin(t * 13 + s) * .12, nod = .06 * Math.sin(t * .37) + .035 * Math.sin(t * .83 + 1) + .008 * Math.sin(t * 9) * Math.max(0, Math.sin(t * .6)) + look * (aim ?? .15) * 1.5 + .05 * perk, hp = B(202, 84), ear = (px, py, rot, cut) => { const c = Math.cos(nod), s = Math.sin(nod), dx = px * w / 256, dy = py * w / 256; quad('sit', hp[0] + c * dx - s * dy, hp[1] + s * dx + c * dy, 128 / 256 * w, 160 / 256 * w, { cut, px: .46, py: .93, rot: nod + rot, lift: .022 }); };
+      ear(4, 26, -.10 + .06 * Math.sin(t * .5 + 1) - .10 * look + tw(2) - .10 * perk, [.5, 896 / 1536, .5, 640 / 1536]); quad('sit', X, Y, w, z * (1 + .010 * br), { cut: [0, 0, 1, 896 / 1536], px: 0, py: 217 / 224, lift: .03 });
+      ear(-6, 24, .42 + .07 * Math.sin(t * .43) - .28 * look + tw(0) + .14 * perk, [0, 896 / 1536, .5, 640 / 1536]);
+      const bl = (t * .21) % 1 > .965 || (t * .083) % 1 > .985; quad('head', hp[0], hp[1], 102.4 / 256 * w, 102.4 / 256 * w, { cut: [bl ? .5 : 0, 0, .5, 1], px: .32, py: .60, rot: nod, lift: 0 });
+      /* ---------- the minute: up out of the sea, onto each figure that is due, and away ---------- */
+      const left = nowIn(), GO = .85, HOP = .62, HOLD = .15, a0 = hhmm(0), a1 = hhmm(60000);
+      if (left < GO + .3 && planned !== a1) { planned = a1; plan = { stops: [0, 1, 2, 3].filter(i => a0[i] !== a1[i]).map((i, n) => ({ i, t0: n * HOP })), at: -left }; }
+      if (plan && plan.stops.length) {
+        plan.at = f.turn >= 0 && f.turn < 20 && left > 30 ? f.turn : Math.min(0, -left); const P = plan.stops, a = plan.at, last = P[P.length - 1];
+        for (const p of P) if (!p.done && a >= p.t0 + HOLD * .8 && f.turn < 20 && f.turn >= 0) { p.done = 1; fresh[p.i] = 1; perkv += 10; }
+        const leg = (x0, y0, x1, y1, u, ap) => { const y = y0 + (y1 - y0) * u + 4 * ap * u * (1 - u), dy = (y1 - y0) + 4 * ap * (1 - 2 * u); return [x0 + (x1 - x0) * u, y, Math.atan2(dy, Math.abs(x1 - x0) * 2.4 + .3)]; }, z = .275 * U * (F[2] / .40);
+        let q = null; const x0 = tall ? slot(P[0].i) - .3 : Math.min(slot(P[0].i) - .05, Math.max(slot(P[0].i) - .60, k.mix(.56, .40, pk))), y0 = crest(2, x0) - .06, full = foot + F[2];
+        if (a < 0 && a > -GO) { const u = 1 + a / GO; if (!plan.up && u > .02) { plan.up = 1; dent = [x0, t]; splash(x0, crest(2, x0), 16, .9, t); } q = [...leg(x0, y0, slot(P[0].i), full, u, .07), .04 + .60 * u]; }
+        else for (let n = 0; n < P.length; n++) { const p = P[n], e = a - p.t0; if (e < 0) break; if (e < HOLD) q = [slot(p.i), top(p.i), 0, .64 + .34 * e / HOLD]; else if (P[n + 1] && e < HOP) { const u = (e - HOLD) / (HOP - HOLD); q = [...leg(slot(p.i), foot + F[2] * .35, slot(P[n + 1].i), full, u, .05), .98 + .66 * u]; } }
+        if (a > last.t0 + HOLD) { const u = (a - last.t0 - HOLD) / 1.05, x1 = Math.min(A - .16, slot(last.i) + .52 * U); if (u < 1) q = [...leg(slot(last.i), foot + F[2] * .35, x1, crest(2, x1) - .10, u, .16), .98 + .66 * u]; else { dent = [x1, t]; splash(x1, crest(2, x1), 20, 1, t); plan = null; } }
+        if (q) { const lim = 1.0 - z * .66; if (a >= HOLD && q[1] > lim - .06) q[1] = lim - .06 + .06 * (1 - Math.exp(-(q[1] - lim + .06) / .06)); hare(q[0], q[1] - .012, z, q[3], { rot: q[2] * .55 }); const g_ = Math.max(-.25, Math.min(.42, Math.atan2(q[1] - .42, Math.max(.12, q[0] - .34)) * .5)); aim = aim === null ? g_ : aim + (g_ - aim) * Math.min(1, dt * 7); } look += ((q ? 1 : 0) - look) * Math.min(1, dt * 5); if (plan && a > 9) plan = null;
+      } else look += (0 - look) * Math.min(1, dt * 1.5);
+      sea(2);
+      for (const q of drops) { q.vy -= 1.9 * dt; q.x += q.vx * dt; q.y += q.vy * dt; } drops = drops.filter(q => t - q.t < 1.4 && q.y > crest(2, q.x) - .03 && !(q.lo && q.y < q.lo));
+      for (const q of drops) quad('drop', q.x, q.y, q.s, q.s, { cut: [q.k / 3, 0, 1 / 3, 1], rot: q.sp * (t - q.t), lift: .010, fade: Math.min(1, (1.4 - (t - q.t)) * 3) });
+      if (pk > .002) { k.use(DO, { ...K, uEdge: tall ? [(f.panel[1] + f.panel[3]) / h + .05 - (1 - pk) * .9, 1] : [(f.panel[0] - f.panel[2]) / h - .07 + (1 - pk) * .9, 0] }); k.fill(); }
       if (f.tap[3] && f.tap[2] !== tapSeen && t - f.tap[2] < .3) { tapSeen = f.tap[2]; const x = f.tap[0] / h, y = f.tap[1] / h, i = [0, 1, 2, 3].find(i => Math.abs(x - slot(i)) < .36 * F[2] && Math.abs(y - F[1]) < .6 * F[2]); if (i !== undefined) sv[i] -= 9; else { perkv += 6; if (y < .3) splash(x, Math.max(y, .06), 10, .7, t); } }
-      S.end();
+      } k.use(NI); k.fill(); k.blend(null);
     },
   };
 })();
 
-/* ================= Leviathan: the whale =================
-   Sailors tell of one so old that there are trees on it, and then houses, and nobody in them has ever noticed. It swims very
-   slowly, and it keeps the time: at the minute it draws breath and blows, and the water goes up through the figure that is
-   due, and where it has passed the next one stands. Somebody in a red scarf sits behind the lighthouse and sees it every time. */
+/* ================= Leviathan: the plate =================
+   The old bestiaries tell of a beast so large that sailors moor to it and light their fires, taking it for an island. This
+   is that page: an engraving, bone white on deep blue, made of nothing but cuts. The whale is a solid thing that turns, and
+   its lines run round it like the hoops of a barrel, wide where the moon is on it and thin where it goes under. Nothing is
+   cut twice: the lines belong to the beast and to the waves, and travel with them. At the minute it draws breath and blows,
+   and the water goes up through the figure that is due. */
 Myth.themes.leviathan = (() => {
-  const INK = '#12233f', WW = 2048, WH = 960, BACK = [[60, 560], [260, 520], [520, 452], [820, 396], [1120, 366], [1400, 362], [1620, 392], [1800, 462], [1906, 556], [1930, 640]], BELLY = [[1930, 640], [1896, 748], [1740, 850], [1460, 906], [1120, 890], [780, 812], [460, 700], [220, 624], [60, 596]], backAt = x => { let i = 0; while (i < BACK.length - 2 && x > BACK[i + 1][0]) i++; return at(BACK, x); };
-  function whale() {
-    const [c, x] = sheet(WW, WH); seed(17); const up = curve(BACK, false, 18), dn = curve(BELLY, false, 18), all = [...up, ...dn], C1 = '#4a78a8', C2 = '#35608f', C3 = '#6b9cc2', C4 = '#284b76';
-    town(x);
-    blob(x, all, C1); x.save(); trace(x, all, true); x.clip();
-    for (let i = 0; i < 16; i++) { const a = ra(100, 1500), y = backAt(a) + ra(90, 300); drag(x, [[a, y], [a + 160, y - 14 + ra(-10, 10)], [a + ra(260, 420), y + ra(-8, 14)]], ra(26, 60), i % 3 ? C2 : C1, .5); }
-    drag(x, [[90, 600], [420, 660], [820, 780], [1160, 850]], 90, C4, .3); drag(x, [[1180, 420], [1420, 408], [1640, 446], [1800, 520]], 40, C3, .5); drag(x, [[1500, 430], [1680, 470], [1820, 552]], 22, '#8fb9d4', .8);
-    // the pale throat, and its long folds
-    const TH = curve([[1960, 648], [1860, 664], [1720, 690], [1580, 690], [1480, 664], [1400, 700], [1240, 770], [1040, 820], [900, 860], [1100, 960], [1500, 980], [1960, 900]], true, 14); blob(x, TH, '#d8dfd2'); x.save(); trace(x, TH, true); x.clip(); drag(x, [[960, 870], [1300, 890], [1700, 860], [1920, 740]], 70, '#a9bfc2', .3); for (let i = 0; i < 9; i++) pen(x, [[1890 - i * 14, 690 + i * 22], [1640 - i * 10, 742 + i * 20], [1380 - i * 20, 772 + i * 16], [1080 + i * 6, 836 + i * 9]], 5, { col: '#6f91a8' }); x.restore();
-    pen(x, TH.slice(0, 14 * 9).filter((_, i) => i % 6 === 0), 5, { col: INK });
-    // the mouth: it is not smiling, but it could be
-    pen(x, [[1926, 646], [1840, 664], [1720, 688], [1590, 690], [1500, 662], [1462, 620]], 11, { col: INK }); pen(x, [[1446, 640], [1458, 612], [1484, 602]], 7, { col: INK });
-    // where the eye goes, and the old folds round it
-    x.fillStyle = C2; x.beginPath(); x.ellipse(1530, 566, 62, 50, -.1, 0, TAU); x.fill(); pen(x, [[1470, 590], [1510, 620], [1560, 616], [1592, 594]], 5, { col: C4 }); pen(x, [[1462, 548], [1494, 512], [1544, 502], [1590, 522]], 6, { col: INK });
-    for (const [a, b, r] of [[1770, 500, 15], [1808, 534, 11], [1742, 480, 9], [1700, 500, 12], [1846, 570, 10], [1190, 560, 13], [1160, 590, 9], [1224, 590, 8], [640, 610, 11], [674, 596, 7]]) { x.fillStyle = '#c5d6d2'; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); x.strokeStyle = INK; x.lineWidth = 3; x.stroke(); x.fillStyle = C4; x.beginPath(); x.arc(a, b, r * .36, 0, TAU); x.fill(); }
-    for (const [a, b, l] of [[980, 600, 90], [1010, 630, 70], [760, 560, 80], [1300, 520, 60]]) pen(x, [[a, b], [a + l * .5, b - 9], [a + l, b - 2]], 5, { col: C3 });
-    x.restore(); turf(x); pen(x, all.filter((_, i) => i % 7 === 0), 11, { col: INK, closed: true }); turfTop(x);
-    x.fillStyle = INK; x.beginPath(); x.ellipse(1668, 404, 30, 9, .16, 0, TAU); x.fill(); pen(x, [[1628, 390], [1664, 378], [1706, 396]], 9, { col: INK });
-    return c;
+  const CUT = `
+uniform vec2 uAt,uBow;uniform vec3 deep,mid,pale,bone,lamp;                                              /* uAt.x: how far we have swum */
+#define BONE bone
+#define LAMP lamp
+/* one cut per whole step of ph, as wide as the tone asks; the hand is never quite steady */
+float cut(float ph,float tone,float along){
+  float id=floor(ph),aa=fwidth(ph)*1.1;float w=tone*(.86+.28*noise(vec2(along,id*7.3)))+.07*(noise(vec2(along*2.1,id*3.7))-.5)*step(.03,tone);
+  float d=abs(fract(ph)-.5)*2.;return mix(smoothstep(w+aa,w-aa,d)*smoothstep(.02,.07,w),tone,smoothstep(.55,1.1,aa));}
+float lift(float ph,float tone,float along,float often){float id=floor(ph);return cut(ph,tone*smoothstep(often-.13,often+.16,noise(vec2(along*.16+id*7.7,id*3.1))),along);}
+vec3 fade(vec3 c,vec2 px){float p=max(panel(px),uPk*smoothstep(.15*uRes.y,.05*uRes.y,px.y));return mix(c,deep*.55,.80*p);}
+/* a row of the sea. Its shape and its lines are one thing, sliding by; only the swell under it lifts and drops them together */
+float back_(float x,float i){float a=x*(2.3+.3*i)+i*2.1,b=x*(5.3-.3*i)+i*4.;float u=sin(a+.4*sin(b*.5)+.45*cos(a)),v=sin(b);return (1.-sqrt(u*u+.03))*.72+(1.-sqrt(v*v+.05))*.24;}
+vec4 row(vec2 p,float i,float y0,float amp,float gap,float lit_){
+  if(p.y>y0+amp+.02)return vec4(0.);
+  float x=p.x+uAt.x*(1.+.55*i),y=y0+amp*back_(x,i)+.010*sin(p.x*1.7-uT*.42+i*1.9),d0=i>2.5&&i<3.5?1.:0.,bw=d0*(.030*exp(-pow((p.x-uBow.x)/.050,2.))+.012*exp(-pow((p.x-uBow.x-.13)/.05,2.))-.030*exp(-pow((p.x-uBow.x+.17)/.10,2.)));y+=bw;float d=y-p.y;if(d<-.004)return vec4(0.);
+  float e=.006,sl=(back_(x+e,i)-back_(x-e,i))/(2.*e)*amp,K=uRes.y/620.;
+  float yy=d+amp*back_(x,i)*(1.-exp(-max(d,0.)*7.))*.75,n=yy*uRes.y/(gap*K)/(1.+yy*2.2);                         /* under the crest the lines follow it; lower down they lie level */
+  float id=floor(n),t=clamp(.42+1.15*sl,0.,1.)*exp(-d*5.5);t*=.55+.9*h1(id+i*13.);t*=smoothstep(.30,.56,noise(vec2(x*2.6+id*.37,id*1.7+i*5.)));
+  float ln=cut(n,clamp(t*1.15,0.,.88),x*18.);ln=max(ln,smoothstep(2.3*K/uRes.y,1.0*K/uRes.y,abs(d-.0016)-.0016*noise(vec2(x*22.,i))));
+  if(d0>.5){float in_=smoothstep(uBow.y-.12,uBow.y+.05,p.x)*smoothstep(uBow.x+.16,uBow.x,p.x),gx=p.x+uAt.x*1.7,m=d*uRes.y/(5.2*K)+.30*sin(gx*37.)+.22*sin(gx*61.+1.),im=floor(m),u=gx*15.+im*3.7;if(in_>0.&&m<4.){float on=noise(vec2(u,im*5.1)),fall=in_*smoothstep(4.,2.4,m),wd=1.05*smoothstep(.28+.10*im,.62+.10*im,on)*fall,ax=2./(5.2*K);ln=max(ln,smoothstep(wd+ax*.6,wd-ax*.6,abs(fract(m)-.5)*2.)*step(.10,wd));}}
+  vec3 c=mix(mix(mid,pale,.30*lit_),deep,smoothstep(.0,.16,d));return vec4(mix(c,BONE,ln*(.62+.33*lit_)),smoothstep(-.0012,.0,d));}
+`;
+  // the whale's outline: how far its back and belly are from its spine, and how wide it is, from snout to tail
+  const PROF = [[0, .001, -.004, .002], [.010, .027, -.036, .026], [.035, .042, -.064, .050], [.075, .049, -.086, .066], [.12, .054, -.101, .080], [.24, .070, -.126, .100], [.38, .080, -.120, .104], [.54, .074, -.106, .086], [.70, .054, -.078, .054], [.80, .038, -.064, .038], [.88, .026, -.036, .028], [.93, .015, -.015, .016], [.97, .004, -.002, .004], [1, .002, -.002, .003]];
+  const prof = s => { let i = 0; while (i < PROF.length - 2 && s > PROF[i + 1][0]) i++; const a = PROF[Math.max(0, i - 1)], b = PROF[i], c = PROF[i + 1], d = PROF[Math.min(PROF.length - 1, i + 2)], t = (s - b[0]) / (c[0] - b[0]);
+    return [1, 2, 3].map(k => { const m0 = (c[k] - a[k]) / (c[0] - a[0]) * (c[0] - b[0]), m1 = (d[k] - b[k]) / (d[0] - b[0]) * (c[0] - b[0]), t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * c[k] + (t3 - t2) * m1; }); };
+  let ground, fore, skin, stamp, isle, plate, sm, swum = 0, spots = { mill: [1628, 414], smoke: [955, 400] }, S, due = [0, 0, 0, 0], fresh = [1, 1, 1, 1], front = [-9, -9, -9, -9], hop = [0, 0, 0, 0], hv = [0, 0, 0, 0], water = [], tapSeen = -99, puffAt = -99, sink = 0, sinkv = 0;
+  const SW = 2048, SH = 614, ISLE = [.155, .655];         // the painted strips, and the stretch of its back they stand on
+
+  function build(k) {
+    const out = [], tri = (a, b, c) => out.push(...a, ...b, ...c);
+    const seg = {}, mark = n => { seg[n] = [out.length / 10, 0]; return () => { seg[n][1] = out.length / 10 - seg[n][0]; }; };
+    // vertex: x y z (body lengths), normal, s, around, part, edge
+    const NS = 92, NA = 40;
+    let end = mark('body');
+    const slim = s => { const q = Math.max(0, Math.min(1, (s - .77) / .16)); return prof(s).map((v, i) => v * (1 - q * q * (3 - 2 * q) * (i ? .90 : .80))); };   /* it narrows into the root of the flukes */
+    const ring = i => { const s = Math.pow(i / NS, 1.7), [t, b, w] = slim(s), row = []; const e = .004, A = slim(Math.max(0, s - e)), B = slim(Math.min(1, s + e)), dx = Math.min(1, s + e) - Math.max(0, s - e);
+      for (let j = 0; j <= NA; j++) { const a = j / NA * Math.PI * 2, c = Math.cos(a), d = Math.sin(a), h = c > 0 ? t : -b, pw = v => Math.sign(v) * Math.pow(Math.abs(v), .92);
+        const y = pw(c) * h, z = pw(d) * w, hs = c > 0 ? (B[0] - A[0]) / dx : -(B[1] - A[1]) / dx, ws = (B[2] - A[2]) / dx;
+        let ny = c / h, nz = d / w, l = Math.hypot(ny, nz); ny /= l; nz /= l; const nx = -(ny * c * hs + nz * d * ws); l = Math.hypot(nx, ny, nz);
+        row.push([s, y, z, nx / l, ny / l, nz / l, s, a / (Math.PI * 2), 0, 0]); } return row; };
+    let prev = ring(0);
+    for (let i = 1; i <= NS; i++) { const r = ring(i); for (let j = 0; j < NA; j++) { tri(prev[j], r[j], prev[j + 1]); tri(prev[j + 1], r[j], r[j + 1]); } prev = r; }
+    end();
+    // the flukes: a wide flat crescent with a notch
+    end = mark('fluke');
+    const fl = (t, e) => { const a = Math.abs(t), lead = .842 + .056 * Math.min(1, a * 7) + .150 * Math.pow(a, 1.3), ch = .150 * Math.pow(1 - a, .92) * (1 + .20 * Math.sin(a * 6.6 - .5)) - .058 * Math.exp(-a * 13) + .001; return [lead + ch * e, .010 * (1 - a) - .012 * a * a, t * .168, 0, 1, 0, 1, a, 1, e]; };
+    for (let i = 0; i < 64; i++) for (let j = 0; j < 5; j++) { const t0 = -1 + i / 32, t1 = t0 + 1 / 32, a = fl(t0, j / 5), b = fl(t1, j / 5), c = fl(t0, (j + 1) / 5), d = fl(t1, (j + 1) / 5); tri(a, b, c); tri(c, b, d); }
+    end();
+    // the long arms of a humpback
+    for (const [n, sd] of [['far', -1], ['near', 1]]) { end = mark(n);
+      const ar = (t, e) => { const ch = .070 * (1 - .50 * t) * Math.pow(Math.max(0, 1 - Math.pow(t, 4)), .6), kn = (1 - e) * .0075 * Math.abs(Math.sin(t * 17 + .4)) * Math.min(1, t * 5); return [.215 + t * .205 + .05 * t * t + ch * (e - .3) - kn, -.060 - t * .085 - .035 * t * t, sd * (.060 + t * .150), .1, .55, sd * .83, t, t, sd > 0 ? 3 : 2, e]; };
+      for (let i = 0; i < 24; i++) for (let j = 0; j < 4; j++) { const a = ar(i / 24, j / 4), b = ar((i + 1) / 24, j / 4), c = ar(i / 24, (j + 1) / 4), d = ar((i + 1) / 24, (j + 1) / 4); tri(a, b, c); tri(c, b, d); }
+      end(); }
+    // what lives on its back: three strips, bent to the curve of the spine, one behind the other
+    [[.040, 0], [.004, 1], [-.036, 2]].forEach(([z, row]) => { end = mark('isle' + row);
+      const [s0, s1] = ISLE, H = (s1 - s0) * SH / SW, c = (i, e) => { const s = s0 + (s1 - s0) * i / 40, [t, , w] = prof(s), y = t * Math.sqrt(Math.max(0, 1 - (z / w) * (z / w))) - .012; return [s, y + e * H, -z, 0, 0, 1, i / 40, (row + 1 - e) / 3, 4, e]; };
+      for (let i = 0; i < 40; i++) { const a = c(i, 0), b = c(i + 1, 0), d = c(i, 1), e = c(i + 1, 1); tri(a, b, d); tri(d, b, e); }
+      end(); });
+    // back to front in one buffer, so the whole beast is a single draw
+    const all = ['far', 'isle0', 'isle1', 'body', 'fluke', 'isle2', 'near'].flatMap(n => out.slice(seg[n][0] * 10, (seg[n][0] + seg[n][1]) * 10));
+    return k.mesh([['p', 3], ['n', 3], ['m', 4]], new Float32Array(all));
   }
-  const G1 = '#7fae62', G2 = '#5a8a55', G3 = '#a9cc74', G4 = '#3d6a4e';
-  function turf(x) {   // moss and grass, hanging over the side in tufts
-    seed(23); const L = []; for (let u = 430; u <= 1470; u += 26) L.push([u, backAt(u) - 7]); const e = u => Math.min(1, (u - 420) / 120, (1480 - u) / 120), low = []; for (let u = 1470; u >= 430; u -= 20) low.push([u, backAt(u) + (22 + 40 * R() + (R() < .25 ? 34 : 0)) * Math.max(.1, e(u))]); const P = [...L, ...curve(low, false, 4)]; blob(x, P, G1); x.save(); trace(x, P, true); x.clip(); for (let i = 0; i < 34; i++) { const u = ra(440, 1450); drag(x, [[u, backAt(u) - 6], [u - 6, backAt(u) + 40], [u - 10, backAt(u) + 84]], ra(12, 26), i % 3 ? G2 : G3, .5); } x.restore(); pen(x, low, 6, { col: INK }); }
-  function turfTop(x) { seed(29); for (let u = 440; u < 1460; u += ra(16, 44)) { const y = backAt(u) - 6; pen(x, [[u, y + 5], [u + ra(-5, 5), y - ra(9, 20)]], 6, { col: R() < .5 ? G2 : G1 }); } }
-  let WIN = [];
-  function town(x) {
-    seed(31); const wall = (a, b, w, h, col, roof, rh, lean = 0) => { x.save(); x.translate(a, b); x.rotate(lean); const W = [[-w / 2, 24], [-w / 2, -h], [w / 2, -h], [w / 2, 24]]; blob(x, W, col); x.save(); trace(x, W, true); x.clip(); drag(x, [[-w * .36, -h], [-w * .38, 20]], w * .3, '#c9b89c', .3); x.restore(); pen(x, W, 6, { col: INK, closed: true, raw: true });
-      const r = [[-w / 2 - 13, -h + 5], [-w * .20, -h - rh], [w * .24, -h - rh], [w / 2 + 13, -h + 5]]; blob(x, r, roof); x.save(); trace(x, r, true); x.clip(); for (let i = 0; i < 3; i++) drag(x, [[-w / 2, -h - rh * (.2 + i * .3)], [w / 2, -h - rh * (.2 + i * .3)]], 7, '#7c2f33', .6); x.restore(); pen(x, r, 6.5, { col: INK, closed: true, raw: true }); x.restore(); };
-    const win = (a, b, w = 20, h = 26) => { x.fillStyle = INK; x.fillRect(a - w / 2 - 4, b - h / 2 - 4, w + 8, h + 8); x.fillStyle = '#ffd56e'; x.fillRect(a - w / 2, b - h / 2, w, h); x.fillStyle = INK; x.fillRect(a - 1.5, b - h / 2, 3, h); };
-    const round = (a, r, col, hi) => { const b = backAt(a), cy = b - r * 1.75; pen(x, [[a, b + 14], [a + 3, cy]], 13, { col: INK }); const P = patch(a, cy, r, r * 1.02, 10, .09); blob(x, P, col); x.save(); trace(x, P, true); x.clip(); for (let i = 0; i < 5; i++) drag(x, [[a - r * .7, cy - r * (.1 + i * .16)], [a - r * .1, cy - r * (.4 + i * .13)], [a + r * (.5 - i * .1), cy - r * (.2 + i * .15)]], r * .24, hi, .6); x.restore(); pen(x, P.filter((_, i) => i % 6 === 0), 6, { col: INK, closed: true }); };
-    const pine = (a, h) => { const b = backAt(a) + 8, P = [[a, b - h], [a + h * .16, b - h * .62], [a + h * .10, b - h * .62], [a + h * .24, b - h * .30], [a + h * .14, b - h * .30], [a + h * .30, b - 8], [a - h * .30, b - 8], [a - h * .14, b - h * .30], [a - h * .24, b - h * .30], [a - h * .10, b - h * .62], [a - h * .16, b - h * .62]]; pen(x, [[a, b + 12], [a, b - 12]], 11, { col: INK }); blob(x, P, G4); x.save(); trace(x, P, true); x.clip(); drag(x, [[a - h * .08, b - h * .9], [a - h * .20, b - 10]], h * .16, G2, .5); x.restore(); pen(x, P, 6, { col: INK, closed: true, raw: true }); };
-    round(520, 34, G2, G1); pine(580, 124); pine(638, 160); round(1172, 40, G2, G1); pine(1010, 170); pine(1228, 120); round(716, 42, G4, G2);
-    const h = (a, w, hh, col, roof, rh, n, lean) => { const b = backAt(a) + 4; wall(a, b, w, hh, col, roof, rh, lean); for (let i = 0; i < n; i++) win(a - w / 2 + (i + .5) * w / n + 2, b - hh * .52); };
-    pen(x, [[812, backAt(812) - 96], [812, backAt(812) - 168]], 24, { col: INK, raw: true }); h(792, 104, 66, '#f0e4cc', '#b8463c', 54, 2, -.03); h(912, 126, 76, '#e6d8c2', '#a03a3c', 58, 3, .02); h(1096, 92, 60, '#f0e4cc', '#c25a40', 50, 2, .02);
-    // the lighthouse
-    const a = 1330, b = backAt(a) + 44, L = [[a - 40, b - 26], [a - 26, b - 180], [a + 26, b - 180], [a + 40, b - 26]]; blob(x, L, '#f4ead6'); x.save(); trace(x, L, true); x.clip(); x.fillStyle = '#c2473a'; for (const q of [0, 1]) { x.beginPath(); x.moveTo(a - 60, b - 130 + q * 78); x.lineTo(a + 60, b - 140 + q * 78); x.lineTo(a + 60, b - 100 + q * 78); x.lineTo(a - 60, b - 90 + q * 78); x.fill(); } drag(x, [[a + 24, b - 180], [a + 34, b + 10]], 20, '#b9a88f', .3); x.restore(); pen(x, L, 6.5, { col: INK, closed: true, raw: true });
-    x.fillStyle = INK; x.fillRect(a - 37, b - 190, 74, 11); x.fillStyle = '#ffd56e'; x.fillRect(a - 19, b - 226, 38, 36); x.strokeStyle = INK; x.lineWidth = 6; x.strokeRect(a - 19, b - 226, 38, 36); const cap = [[a - 28, b - 225], [a, b - 256], [a + 28, b - 225]]; blob(x, cap, '#a03a3c'); pen(x, cap, 6, { col: INK, closed: true, raw: true });
+
+  /* a scraper and a black board. Red is the white line, green is the yellow plate, alpha is what stands in front */
+  function board(w, h) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.lineJoin = x.lineCap = 'round';
+    let sd = 23; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }, rr = (a, b) => a + (b - a) * rnd();
+    const W = 'rgb(255,0,0)', K = 'rgb(0,0,0)', Y = 'rgb(0,255,0)';
+    // a line pulled by hand: it wanders a little and is thinner where it is quick
+    const line = (p, w = 9, col = W) => { x.strokeStyle = col; for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay), n = Math.max(1, l / 26 | 0); let px = ax, py = ay; const bow = rr(-.022, .022) * l;
+        for (let j = 1; j <= n; j++) { const t = j / n, s = Math.sin(t * Math.PI) * bow, qx = ax + (bx - ax) * t - (by - ay) / (l || 1) * s + (j < n ? rr(-1.2, 1.2) : 0), qy = ay + (by - ay) * t + (bx - ax) / (l || 1) * s + (j < n ? rr(-1.2, 1.2) : 0); x.lineWidth = w * rr(.78, 1.12); x.beginPath(); x.moveTo(px, py); x.lineTo(qx, qy); x.stroke(); px = qx; py = qy; } } };
+    const shape = (p, w, fill = K) => { x.fillStyle = fill; x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); if (w) line([...p, p[0]], w); };
+    // cuts across a shape, all leaning one way
+    const hatch = (p, gap, w, ang) => { x.save(); x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.clip(); const xs = p.map(q => q[0]), ys = p.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, r = Math.hypot(Math.max(...xs) - cx, Math.max(...ys) - cy), c0 = Math.cos(ang), s0 = Math.sin(ang);
+      for (let d = -r; d < r; d += gap * rr(.8, 1.2)) line([[cx - c0 * r - s0 * d, cy - s0 * r + c0 * d], [cx + c0 * r - s0 * d, cy + s0 * r + c0 * d]], w); x.restore(); };
+    return { c, x, rnd, rr, W, K, Y, line, shape, hatch };
   }
-  // the tail as it lies when it is raised: two broad blades; and the long arm
-  function limbs() {
-    const [c, x] = sheet(1024, 512); seed(37); const C1 = '#4a78a8', C2 = '#35608f', C3 = '#6b9cc2';
-    const T = curve([[256, 470], [236, 380], [190, 300], [110, 240], [30, 214], [14, 170], [70, 128], [150, 128], [220, 170], [256, 222], [292, 170], [362, 128], [442, 128], [498, 170], [482, 214], [402, 240], [322, 300], [276, 380]], true, 12); blob(x, T, C1); x.save(); trace(x, T, true); x.clip(); for (const s of [-1, 1]) { drag(x, [[256 + s * 20, 400], [256 + s * 70, 280], [256 + s * 220, 190]], 52, C2, .4); drag(x, [[256 + s * 80, 180], [256 + s * 150, 146], [256 + s * 220, 158]], 20, C3, .6); for (let i = 0; i < 4; i++) pen(x, [[256 + s * 24, 350 - i * 12], [256 + s * (80 + i * 16), 262 - i * 18], [256 + s * (150 + i * 22), 208 - i * 14]], 4, { col: '#284b76' }); } x.restore(); pen(x, T.filter((_, i) => i % 6 === 0), 10, { col: INK, closed: true });
-    const F = curve([[560, 60], [640, 70], [760, 160], [880, 300], [960, 430], [930, 462], [840, 420], [720, 320], [600, 190], [548, 110]], true, 12); blob(x, F, C1); x.save(); trace(x, F, true); x.clip(); drag(x, [[590, 150], [720, 280], [900, 440]], 46, '#d8dfd2', .4); drag(x, [[620, 80], [760, 190], [900, 350]], 24, C3, .6); x.restore(); pen(x, F.filter((_, i) => i % 6 === 0), 10, { col: INK, closed: true });
-    return c;
+  function paint() {
+    const B = board(SW, SH * 3), { x, rr, rnd, Y, line, shape, hatch } = B, y0 = SH - 30;
+    const env = u => Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, u)))), .6);
+    const land = (amp, ph, tuft) => { const g = u => y0 - amp * env(u) * (.62 + .25 * Math.sin(u * 9 + ph) + .13 * Math.sin(u * 23 + ph * 2)), p = []; for (let i = 0; i <= 90; i++) p.push([i / 90 * SW, g(i / 90)]);
+      shape([...p, ...Array.from({ length: 91 }, (_, i) => { const u = 1 - i / 90; return [u * SW, y0 - 2 + Math.min(1, env(u) * 1.05) * (26 + 14 * Math.sin(u * 61 + ph) * Math.sin(u * 23))]; })], 0); line(p.filter((_, i) => i > 3 && i < 87), 8);
+      for (let i = 0; i < tuft; i++) { const u = rr(.08, .92), a = u * SW, b = g(u) + rr(14, 60); line([[a, b], [a + rr(18, 60), b + rr(-3, 5)]], rr(4, 7)); } return g; };
+    const pine = (a, b, h) => { const w = h * rr(.17, .25), n = 5 + (rnd() * 3 | 0), L = [[a + rr(-4, 4), b - h]], R = []; shape([[a, b - h * 1.12], [a + w * 1.7, b - h * .2], [a + w * 1.7, b + 12], [a - w * 1.7, b + 12], [a - w * 1.7, b - h * .2]], 0);
+      for (let i = 1; i <= n; i++) { const y = b - h * (1 - .86 * i / n), v = w * (.18 + .82 * i / n) * rr(.8, 1.15); L.push([a - v, y + rr(-3, 5)], [a - v * .45, y - h * .03]); R.push([a + v, y + rr(-3, 5)], [a + v * .45, y - h * .03]); }
+      line([[a, b + 4], [a, b - h * .2]], 9); shape([...L, [a, b - h * .12], ...R.reverse()], 0, B.W);                                             // a white mass, and the dark side cut back out of it
+      for (let q = .20; q < .95; q += 17 / h) { const v = w * (1 - q) * 1.2; line([[a + v * rr(-.15, .2), b - h * q - 7], [a + v * 1.15, b - h * q + v * .35]], rr(5, 9), B.K); } };
+    const round = (a, b, h) => { const k = rnd(), r = h * (k < .35 ? .22 : .32), ry = k < .35 ? h * .44 : r * rr(.8, 1), cy = b - h * .18 - ry, p = [], N = 13; line([[a, b + 4], [a + 3, cy]], 10);
+      x.fillStyle = B.K; x.beginPath(); x.ellipse(a, cy, r + 5, ry + 5, 0, 0, 7); x.fill(); x.lineCap = 'butt'; x.strokeStyle = B.W;                  // leaves are crescents, cut from the moon's side, hard at both ends
+      for (let i = 0; i < 3; i++) { const q = 1 - i * .30, t0 = 3.5 + rr(-.25, .2), n = 5; for (let j = 0; j < n; j++) { const s = t0 - 1.35 * q + 2.5 * q * j / n; x.lineWidth = r * .27 * (1 - .16 * i) * rr(.8, 1.1); x.beginPath(); x.ellipse(a + r * .10 * i, cy + ry * .05 * i, r * q, ry * q, 0, s, s + 2.5 * q / n * rr(.62, .95)); x.stroke(); } } x.lineCap = 'round'; };
+    const lit = (a, b, w, h) => { x.fillStyle = Y; x.fillRect(a - w / 2, b - h, w, h); };
+    // a gabled house seen a little from its corner
+    const house = (a, b, w, h, wins, chim) => { const e = w * .40, r = h * .72; shape([[a - w / 2, b + 16], [a - w / 2, b - h], [a + w / 2, b - h], [a + w / 2, b + 16]], 8); shape([[a - w / 2, b + 16], [a - w / 2, b - h], [a - w / 2 - e / 2, b - h - r], [a - w / 2 - e, b - h], [a - w / 2 - e, b + 16]], 8, B.W);   // the gable faces the moon
+      const roof = [[a - w / 2 - e / 2, b - h - r], [a + w / 2 - e * .35, b - h - r], [a + w / 2 + 9, b - h + 5], [a - w / 2 + 5, b - h + 5]]; shape(roof, 8); hatch(roof, 17, 6, .02);
+      if (chim) { const m = a + w * .18; shape([[m - 9, b - h - r + 8], [m - 9, b - h - r - 34], [m + 11, b - h - r - 34], [m + 11, b - h - r + 8]], 7); chim(m + 1, b - h - r - 38); }
+      for (let i = 0; i < wins; i++) lit(a - w / 2 + (i + .5) * w / wins, b - h * .28, w * .17, h * .42); x.fillStyle = B.K; x.fillRect(a - w / 2 - e * .64, b - h * .9, e * .28, h * .40); };
+    const strip = (r, fn) => { x.save(); x.beginPath(); x.rect(0, r * SH, SW, SH); x.clip(); x.translate(0, r * SH); fn(); x.restore(); };
+    strip(0, () => { const g = land(110, 1, 0), at = u => g(u) + 10; for (const [u, h] of [[.10, 90], [.15, 130], [.185, 105], [.24, 160], [.31, 190], [.345, 150], [.63, 180], [.665, 210], [.70, 150], [.865, 130], [.91, 95]]) pine(u * SW, at(u), h);
+      const m = .795 * SW, b = at(.795) - 6;                 // a windmill, its sails are turned by the shader
+      shape([[m - 36, b + 14], [m - 24, b - 118], [m + 24, b - 118], [m + 36, b + 14]], 8); hatch([[m + 4, b + 10], [m + 2, b - 114], [m + 22, b - 114], [m + 33, b + 10]], 15, 5.5, .1); shape([[m - 31, b - 114], [m, b - 158], [m + 31, b - 114]], 8); lit(m - 8, b - 40, 14, 24); spots.mill = [m, b - 122]; });
+    strip(1, () => { const g = land(120, 2.2, 8), at = u => g(u) + 8;
+      round(.255 * SW, at(.255), 120); x.save(); x.translate(.335 * SW, at(.335)); x.rotate(-.085); house(0, 0, 96, 62, 2); x.restore();                 // it has leaned since the day the island turned over
+      house(.455 * SW, at(.455), 118, 62, 3, (a, b) => { spots.smoke = [a, b]; }); round(.392 * SW, at(.392), 105);
+      const a = .56 * SW, b = at(.56);                    // the church: nave, tower, a crooked spire, a cock on top
+      const nave = [[a + 22, b - 82], [a + 34, b - 136], [a + 128, b - 136], [a + 142, b - 82]]; shape([[a + 22, b + 16], [a + 22, b - 82], [a + 138, b - 82], [a + 138, b + 16]], 8); shape(nave, 8); hatch(nave, 17, 6, .02); for (const q of [48, 80, 112]) { lit(a + q, b - 26, 13, 34); }
+      shape([[a - 34, b + 16], [a - 32, b - 176], [a + 32, b - 176], [a + 34, b + 16]], 9); hatch([[a + 10, b + 10], [a + 10, b - 170], [a + 30, b - 170], [a + 31, b + 10]], 15, 5.5, .05); shape([[a - 40, b - 172], [a + 5, b - 296], [a + 40, b - 172]], 9); hatch([[a + 6, b - 176], [a + 6, b - 280], [a + 36, b - 176]], 15, 5.5, .12);
+      lit(a - 9, b - 122, 17, 34); lit(a - 9, b - 40, 15, 28); line([[a + 5, b - 296], [a + 6, b - 326]], 6.5); shape([[a - 16, b - 340], [a + 2, b - 328], [a + 24, b - 346], [a + 14, b - 316], [a - 4, b - 314]], 0, B.W);
+      house(.705 * SW, at(.705), 90, 50, 2); pine(.88 * SW, at(.88), 90); });
+    strip(2, () => { const g = land(92, 4, 26), at = u => g(u) + 8; for (const [u, h, q] of [[.07, 74, 1], [.115, 104, 0], [.205, 96, 1], [.90, 92, 1], [.855, 118, 0], [.94, 66, 0]]) (q ? round : pine)(u * SW, at(u), h);
+      // a fence, a gate left open, somebody walking home with a lantern
+      for (let u = .30; u < .47; u += .017) { const a = u * SW; line([[a, at(u) + 4], [a + rr(-3, 3), at(u) - 42]], 6.5); } for (const q of [32, 16]) line([.30, .34, .38, .42, .464].map(u => [u * SW, at(u) - q]), 5.5);
+      for (let u = .60; u < .80; u += .022) { const c = u * SW, d = at(u); for (const q of [-9, 0, 9]) line([[c, d + 4], [c + q * 1.4, d - rr(20, 34)]], 5); } });
+    return B.c;
   }
-  // the eye open and the eye shut; and the one with the scarf
-  function small() {
-    const [c, x] = sheet(768, 256); seed(41); x.save(); x.translate(128, 128); x.fillStyle = INK; x.beginPath(); x.ellipse(0, 6, 78, 70, 0, 0, TAU); x.fill(); x.fillStyle = '#f7ecd2'; x.beginPath(); x.ellipse(0, 8, 66, 58, 0, 0, TAU); x.fill(); x.restore();
-    x.save(); x.translate(384, 128); x.fillStyle = INK; x.beginPath(); x.arc(0, 0, 76, 0, TAU); x.fill(); x.fillStyle = '#2f6f86'; x.beginPath(); x.arc(0, 8, 56, .3, 2.84); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(28, -30, 21, 0, TAU); x.arc(-24, 26, 9, 0, TAU); x.fill(); x.restore();
-    x.save(); x.translate(640, 128); const B = curve([[-46, 92], [-40, 20], [-16, -14], [18, -12], [40, 26], [46, 92]], true, 10); blob(x, B, '#2d3d63'); pen(x, B.filter((_, i) => i % 5 === 0), 8, { col: INK, closed: true }); for (const s of [0, 1]) pen(x, [[10 + s * 22, 84], [52 + s * 18, 92], [58 + s * 20, 116]], 20, { col: INK }); x.fillStyle = INK; x.beginPath(); x.arc(4, -48, 40, 0, TAU); x.fill(); x.fillStyle = '#f3d3b0'; x.beginPath(); x.arc(6, -46, 32, 0, TAU); x.fill(); x.fillStyle = '#5b3626'; x.beginPath(); x.arc(0, -56, 34, 2.6, 5.9); x.fill(); x.fillStyle = INK; x.beginPath(); x.arc(22, -44, 4.4, 0, TAU); x.fill(); const s = curve([[-30, -14], [4, -4], [36, -16], [34, 6], [2, 14], [-32, 4]], true, 8); blob(x, s, '#d2402f'); pen(x, s.filter((_, i) => i % 5 === 0), 6, { col: INK, closed: true }); x.restore();
-    return c;
+  // the moon with its face, and a boat whose people have seen something
+  function stamps() {
+    const B = board(1024, 512), { x, W, K, Y, line, shape } = B, curve = (d, w, col = W, fill) => { const p = new Path2D(d); if (fill) { x.fillStyle = fill; x.fill(p); } if (w) { x.strokeStyle = col; x.lineWidth = w; x.stroke(p); } };
+    // rays first, long and short by turns, none the same
+    for (let i = 0; i < 26; i++) { if ([3, 4, 9, 12, 13, 14, 19, 22, 23].includes(i)) continue; const a = i / 26 * 6.283 + B.rr(-.10, .10), r0 = 196 + B.rr(-6, 14), r1 = r0 + (i % 2 ? B.rr(16, 26) : B.rr(34, 50)); line([[256 + Math.cos(a) * r0, 256 + Math.sin(a) * r0], [256 + Math.cos(a) * r1, 256 + Math.sin(a) * r1]], i % 2 ? 6 : 9); }
+    curve('M300 84 C190 66 84 146 84 258 C84 372 196 452 306 426 C262 410 236 384 226 352 C214 350 210 338 222 330 C212 324 212 314 224 308 C214 296 196 290 184 276 C196 262 214 246 220 226 C206 206 214 130 300 84Z', 9, W, W);
+    curve('M206 214 C190 202 170 202 154 212 M200 236 C188 226 168 226 158 240 C170 250 190 250 200 236Z', 7, K, '#000'); curve('M196 300 C186 306 178 302 176 294 M224 326 C208 322 194 324 180 332', 7, K);
+    curve('M150 330 C156 356 176 384 206 400 M128 300 C132 344 158 388 196 410 M108 262 C108 320 134 372 176 402 M118 190 C108 214 104 238 106 256 M140 150 C128 164 120 176 116 188', 6, K);
+    x.fillStyle = W; x.beginPath(); x.arc(181, 238, 5, 0, 7); x.fill();
+    x.save(); x.translate(512, 0);
+    // the boat: hull, planks, a patched sail, a pennant, three heads and a pointing arm
+    curve('M60 352 C96 366 372 366 420 330 L446 318 C430 400 392 440 330 446 L150 446 C96 440 70 404 60 352Z', 10, W, K);
+    curve('M74 380 C140 394 340 394 432 352 M86 406 C150 418 330 418 412 384 M108 430 C170 438 320 438 384 414', 7); line([[236, 356], [240, 64]], 11);
+    curve('M118 108 C190 122 300 122 366 104 C352 170 356 228 376 288 C300 306 186 306 108 290 C132 230 134 168 118 108Z', 10, W, W); curve('M150 122 C162 176 158 236 142 288 M196 128 C204 180 202 240 194 296 M244 130 C250 184 250 240 246 298 M292 126 C292 180 296 236 302 294 M332 120 C326 172 332 232 344 286', 8, K);
+    curve('M262 222 L300 218 L306 262 L266 264Z', 7, K, K); curve('M270 232 L296 252 M272 248 L290 228', 5);
+    curve('M240 66 C276 48 300 74 344 52 C326 70 330 82 348 92 C306 100 280 78 240 92Z', 5, W, W); line([[118, 108], [84, 340]], 5); line([[366, 104], [412, 326]], 5);
+    for (const [a, b] of [[156, 334], [196, 330], [352, 326]]) { x.fillStyle = W; x.beginPath(); x.arc(a, b, 13, 0, 7); x.fill(); curve(`M${a - 20} 360 C${a - 16} ${b + 14} ${a + 16} ${b + 14} ${a + 20} 360`, 7, W, K); } line([[368, 340], [404, 308]], 7); 
+    line([[420, 330], [452, 262]], 7); x.fillStyle = Y; x.beginPath(); x.ellipse(454, 280, 14, 18, 0, 0, 7); x.fill();
+    x.restore(); return B.c;
   }
-  // a row of the sea that repeats: a rolling back, a light edge, and a few long strokes that follow it
-  function sea() {
-    const W = 2048, H = 640, [c, x] = sheet(W, H); seed(53); const y = a => 150 + 40 * Math.sin(a / W * TAU * 3) + 22 * Math.sin(a / W * TAU * 5 + 1) + 10 * Math.sin(a / W * TAU * 11 + 2), L = []; for (let a = -40; a <= W + 40; a += 16) L.push([a, y(a)]);
-    blob(x, [...L, [W + 40, H], [-40, H]], '#2f7f96'); const run = (a, d, l) => [0, .25, .5, .75, 1].map(q => [a + l * q, y(a + l * q) + d]), all = (f) => { const s0 = Math.floor(R() * 1e9) + 1; for (const o of [-W, 0, W]) { x.save(); x.translate(o, 0); seed(s0); f(); x.restore(); } };
-    x.save(); trace(x, [...L, [W + 40, H], [-40, H]], true); x.clip();
-    for (let i = 0; i < 30; i++) { const a = i / 30 * W + ra(-40, 40), d = ra(50, 440), l = ra(180, 460), col = d > 230 ? '#1f5d78' : i % 2 ? '#276f88' : '#358ba0', w = ra(16, 44); all(() => drag(x, run(a, d, l), w, col, .5)); }
-    for (let i = 0; i < 17; i++) { const a = i / 17 * W + ra(-30, 30), d = ra(26, 230), l = ra(90, 260); all(() => pen(x, run(a, d, l), 7, { col: i % 3 ? '#6fbcc2' : '#a9dcd4' })); } x.restore();
-    for (let i = 0; i < 7; i++) { const a = i / 7 * W + ra(-20, 20), l = ra(170, 270); all(() => pen(x, run(a, 5, l), 15, { col: '#d9f0e4' })); }
-    return c;
-  }
+  // where a point of the whale is on the screen; the same sums as the vertex shader, for the breath
   const DAY = paints({
-    isha: { s0: '#1d3a63', s1: '#2a5680', s2: '#3d7c97', moonc: '#fff0c4', crat: '#ecd397', halo: '#5c93a4', star: [.95], mul: [.80, .86, .98], sea: [.70, .80, .94], face: '#fff5dd', low: '#eef0dc', shadow: '#142a4c', foam: '#c4ecec', moon: [1], lamp: [1] },
-    fajr: { s0: '#33406f', s1: '#5a628f', s2: '#b98a94', moonc: '#fff0d6', crat: '#ecd0b4', halo: '#a08fa6', star: [.5], mul: [.90, .88, 1], sea: [.82, .82, .98], face: '#fff6e6', low: '#fbe9dc', shadow: '#262c54', foam: '#e4ecf0', moon: [.9], lamp: [.9] },
-    sunrise: { s0: '#2f7285', s1: '#4f9296', s2: '#e0a878', moonc: '#ffe6a8', crat: '#ffd98e', halo: '#ecbf88', star: [0], mul: [1.02, .98, .96], sea: [1.02, .98, .94], face: '#fffaea', low: '#fff0d4', shadow: '#1e4a5c', foam: '#fff4e0', moon: [1], lamp: [.3] },
-    dhuhr: { s0: '#23718f', s1: '#2f87a0', s2: '#63aeb4', moonc: '#fff6d2', crat: '#fff0bc', halo: '#8cc6c0', star: [0], mul: [1.06, 1.05, 1.03], sea: [1.02, 1.04, 1.04], face: '#fffcf0', low: '#f4f8ea', shadow: '#13485f', foam: '#f0fbf6', moon: [1], lamp: [0] },
-    asr: { s0: '#336f7f', s1: '#56908a', s2: '#cdb27c', moonc: '#ffeab0', crat: '#ffdc92', halo: '#dcc48c', star: [0], mul: [1.06, 1, .92], sea: [1.06, 1.0, .90], face: '#fff9e6', low: '#fdf0d0', shadow: '#1f4651', foam: '#fff6de', moon: [1], lamp: [.2] },
-    maghrib: { s0: '#3b3c6e', s1: '#7e4f78', s2: '#dd7f62', moonc: '#ffd99a', crat: '#ffc47c', halo: '#e69a72', star: [.3], mul: [.96, .86, .94], sea: [.94, .80, .90], face: '#fff5e0', low: '#ffe6cc', shadow: '#2a2850', foam: '#ffe9da', moon: [1], lamp: [1] },
-  }), tint = mixer(DAY);
-  let S, T, water = [], front = [-9, -9, -9, -9], fresh = [1, 1, 1, 1], hop = [0, 0, 0, 0], hv = [0, 0, 0, 0], due = [0, 0, 0, 0], tapSeen = -99, puffAt = -99, gaze = [0, 0], sink = 0, sinkv = 0, smoke = [], nextSmoke = 0, blew = -99;
+    isha: { deep: '#0f2f5c', mid: '#1b4a80', pale: '#3f7fae', bone: '#f3ead2', lamp: '#ffc95c' }, fajr: { deep: '#2a3566', mid: '#4a5690', pale: '#9a8fb4', bone: '#f8ecdc', lamp: '#ffcf70' },
+    sunrise: { deep: '#1d5470', mid: '#357f94', pale: '#8fb9ac', bone: '#fff3da', lamp: '#ffd98a' }, dhuhr: { deep: '#185a86', mid: '#2a7fac', pale: '#7fbccf', bone: '#fbf6e6', lamp: '#ffe09a' },
+    asr: { deep: '#1f5566', mid: '#3d8088', pale: '#a5b98f', bone: '#fff1d0', lamp: '#ffd57c' }, maghrib: { deep: '#2c2f63', mid: '#5a4583', pale: '#c07a86', bone: '#ffeedb', lamp: '#ffc266' },
+  }), tint = mixer(Object.fromEntries(Object.entries(DAY).map(([n, c]) => [n, { ...c, s0: c.deep.map(v => v * .8), s2: c.deep, face: c.bone.map(v => Math.min(1, v * 1.03)), low: c.bone.map(v => Math.min(1, v * 1.03)), shadow: c.deep.map(v => v * .52), foam: c.pale.map(v => .45 + .55 * v), mul: [1, 1, 1] }])));
+  let pose = null;
+  const POSE = `
+uniform vec4 uW;uniform vec4 uV;uniform float uDir;                                /* where it is and how long in px;  yaw, pitch, roll, stroke */
+vec3 swim(vec3 p,float s,out float sl){float a=.006+.060*s*s,ph=uV.w-s*3.6;sl=(.120*s*sin(ph)-a*3.6*cos(ph));p.y+=a*sin(ph);return p;}
+vec3 turnW(vec3 p){float c=cos(uV.z),s=sin(uV.z);p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c);c=cos(uV.x);s=sin(uV.x);p=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);c=cos(uV.y);s=sin(uV.y);return vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c);}
+`;
+  const where = (x, y, z) => { const { W, V } = pose, a = .006 + .06 * x * x; y += a * Math.sin(V[3] - x * 3.6); let px = x - .45, c = Math.cos(V[2]), s = Math.sin(V[2]); [y, z] = [y * c - z * s, y * s + z * c]; c = Math.cos(V[0]); s = Math.sin(V[0]); [px, z] = [px * c + z * s, -px * s + z * c]; c = Math.cos(V[1]); s = Math.sin(V[1]); [y, z] = [y * c - z * s, y * s + z * c]; const k = 1 / (1 - z * .55); return [W[0] - px * W[2] * k, W[1] + y * W[2] * k]; };
+
   return {
-    font: '700 $px "Aref Ruqaa"', gap: .10, colonGap: .40, morphTime: .01, stagger: 0, sharp: 2,
-    colon(x, cx, cy, h) { x.fillStyle = '#fff'; for (const s of [-1, 1]) { x.beginPath(); x.arc(cx, cy + s * h * .18, h * .068, 0, TAU); x.fill(); } },
+    font: '700 $px "Aref Ruqaa"', gap: .10, colonGap: .42, morphTime: .01, stagger: 0, sharp: 2,
+    colon(x, cx, cy, h) { for (const s of [-1, 1]) { x.save(); x.translate(cx, cy + s * h * .18); x.rotate(.70); const r = h * .062; x.fillRect(-r, -r, 2 * r, 2 * r); x.restore(); } },   // a broad nib's dots
     digits(k, d, s, old, clock) { due = old === null ? [0, 0, 0, 0] : clock.changed.slice(); fresh = due.map(c => c ? 0 : 1); front = [-9, -9, -9, -9]; },
-    async init(k) { S = stage(k); T = await pictures(k, 'leviathan', ['whale', 'limbs', 'small', 'sea', 'bits']); repeatX(k.gl, T.sea); },
-    paint: () => ({ whale: whale(), limbs: limbs(), small: small(), sea: sea(), bits: bits() }),
-    enter() { tint.reset(); water = []; smoke = []; fresh = [1, 1, 1, 1]; front = [-9, -9, -9, -9]; hop = [0, 0, 0, 0]; hv = [0, 0, 0, 0]; },
+    init(k) {
+      S = stage(k);
+      ground = k.quad(CUT + `out vec4 o;uniform vec3 uMoon;
+void main(){
+  vec2 px=gl_FragCoord.xy,p=px/uRes.y,q=(px-uBox.xy)/uBox.z;float K=uRes.y/620.,H=uRes.y;
+  /* the night: level cuts, closer and wider toward the sea, with long clouds left in them; round the moon they turn to rings */
+  float x=p.x+uAt.x*.10,cl=noise(vec2(x*1.3,p.y*5.5))*.62+noise(vec2(x*3.4+5.,p.y*13.))*.38,glow_=smoothstep(.95,.26,p.y);
+  vec3 c=mix(deep,mid,smoothstep(1.,.25,p.y));c=mix(c,pale,.34*smoothstep(.60,.20,p.y));
+  float n=px.y/(7.2*K)+.55*sin(x*2.1)+.30*noise(vec2(x*3.,p.y*2.))+3.4*sign(q.y)*(1.-exp(-abs(q.y)*5.))*exp(-q.x*q.x*.13);
+  /* every cut stops where the hand stopped, some close to the figures, some far off, and each runs out to a point */
+  float id0=floor(n),sd=h1(id0*1.7+step(0.,q.x)*31.);vec2 dl=max(abs(q)-vec2(uSpan.x*(.415+.20*sd*sd),.52),0.);float calm=smoothstep(.0,.30+.5*h1(id0+4.),length(dl));
+  float t=(.10+.44*glow_*glow_+.55*smoothstep(.50,.72,cl))*calm;float ink=lift(n,min(t,.60)*.82,x*9.,.30);
+  float r=length(p-uMoon.xy)/uMoon.z,mr=smoothstep(3.6,1.3,r);float ring=cut(r*uMoon.z*H/(7.2*K),.62*mr*mr*(.4+.6*mix(.25,1.,calm)),atan(p.y-uMoon.y,p.x-uMoon.x)*7.);ink=mix(ink,ring,smoothstep(3.4,2.3,r));ink*=smoothstep(1.16,1.24,r);
+  /* stars: a few, each three strokes of the point */
+  vec2 g=vec2(x,p.y)*9.,id=floor(g),h=hash2(id+31.);if(hash(id+8.)>.70){vec2 f=(fract(g)-.25-.5*h)/9.*H;f=rot(h.x*3.)*f;float l=length(f),R=(4.+6.*h.y*h.y)*K*(.88+.12*sin(uT*(.5+h.x)+h.y*20.)),a=mod(atan(f.y,f.x),1.0472)-.5236,w=1.25*K*(1.-l/R);float st=smoothstep(w+.6,w-.4,l*abs(sin(a)))*step(l,R);float keep=smoothstep(.06,.16,length(max(abs(q)-vec2(uSpan.x*.43,.52),0.)))*step(1.7,r)*smoothstep(.40,.52,p.y);ink=mix(ink,st,smoothstep(R+4.*K,R+1.*K,l)*keep);}
+  c=mix(c,mix(pale,BONE,.72),ink*.92);
+  for(int i=0;i<3;i++){float fi=float(i);vec4 w=row(p,fi,.292-.050*fi,.050,(6.4+.7*fi),.7-.15*fi);c=mix(c,w.rgb,w.a);}
+  o=vec4(fade(c,px),1.);}`);
+      fore = k.quad(CUT + `out vec4 o;void main(){vec2 px=gl_FragCoord.xy,p=px/uRes.y;if(p.y>.22)discard;vec4 c=vec4(0.);
+  for(int i=0;i<3;i++){float fi=float(i);vec4 w=row(p,fi+3.,.088-.052*fi,.052,(8.+1.1*fi),1.);c=mix(c,vec4(w.rgb,1.),w.a);}
+  o=vec4(fade(c.rgb,px)*c.a,c.a);}`);
+      stamp = k.program(`#version 300 es
+precision highp float;in vec2 a;uniform vec2 uRes;uniform vec4 uAtR;uniform vec4 uCut;uniform float uTilt,uTurnX;out vec2 v;
+void main(){vec2 q=a*uAtR.zw;float c=cos(uTilt),s=sin(uTilt);v=uCut.xy+(vec2(a.x*uTurnX,-a.y)*.5+.5)*uCut.zw;gl_Position=vec4((uAtR.xy+vec2(q.x*c-q.y*s,q.x*s+q.y*c))/uRes*2.-1.,0.,1.);}`,
+        CUT + `in vec2 v;out vec4 o;uniform sampler2D uP;uniform float uWl;void main(){vec2 fp=gl_FragCoord.xy;float K=uRes.y/620.;if(fp.y<uWl+2.2*K*sin(fp.x/K*.11+uT*.9)+1.2*K*sin(fp.x/K*.27-uT))discard;vec4 t=texture(uP,v);if(t.a<.02)discard;
+  vec3 c=mix(deep*.62,BONE,clamp(t.r,0.,1.));c=mix(c,LAMP*(.93+.07*sin(uT*2.1)),clamp(t.g-t.r,0.,1.));float a=smoothstep(.2,.7,t.a)*step(uRes.y,uRes.x*2.6);o=vec4(fade(c,fp)*a,a);}`);
+      skin = k.program(`#version 300 es
+precision highp float;in vec3 p;in vec3 n;in vec4 m;uniform vec2 uRes;uniform float uT,uIsl;out vec3 vN;out vec4 vM;out vec3 vP;` + POSE + `
+void main(){vec3 q=p,N=n;float sl;float s=clamp(p.x,0.,1.3);
+  if(m.z>1.5&&m.z<3.5){float t=m.x,f=(sin(uV.w*.5+.6)*.30-.42)*smoothstep(0.,.5,t);float c=cos(f),d=sin(f);vec2 r=vec2(q.y+.066,abs(q.z)-.066);r=vec2(r.x*c-r.y*d,r.x*d+r.y*c);q.y=r.x-.066;q.z=sign(q.z)*(r.y+.066);s=.24;}
+  q=swim(q,s,sl);if(m.z>.5&&m.z<1.5){float e=p.x-.90;q.y+=e*(.25+.12*sin(uV.w-3.6-.9))-q.z*.16-m.y*m.y*.018*cos(uV.w-3.6-.6);}   /* always tilted a little to us, so it is never a line; its tips trail */
+  N.x-=sl*N.y;N=normalize(N);
+  vP=p;q.x-=.45;q=turnW(q);vN=turnW(N);float k=1./(1.-q.z*.55);
+  vM=m;vec2 xy=uW.xy+vec2(-q.x,q.y)*uW.z*k;gl_Position=vec4(xy/uRes*2.-1.,0.,1.);if(m.z>3.5&&uIsl<.5)gl_Position=vec4(2.,2.,2.,1.);}`,
+        CUT + `in vec3 vN;in vec4 vM;in vec3 vP;out vec4 o;uniform vec4 uW;uniform sampler2D uP;uniform float uSing;uniform vec4 uSpot;
+void main(){
+  vec2 px=gl_FragCoord.xy;float part=vM.z,K=uRes.y/620.,ink=0.;
+  if(part>3.5){                                                                     /* the village */
+    float row=floor(vM.y*3.-.0001);vec2 s=vec2(vM.x*${SW}.,(vM.y*3.-row)*${SH}.);
+    vec4 t=texture(uP,vM.xy);t.a*=smoothstep(.995,.97,vM.w);float fl=.92+.08*sin(uT*4.+floor(vM.x*24.)*9.)*sin(uT*2.3+vM.x*20.);vec3 c=mix(mix(deep*.62,BONE,clamp(t.r,0.,1.)),LAMP*fl,clamp(t.g-t.r,0.,1.));
+    if(row<.5){vec2 d=rot(uT*.45)*(s-uSpot.xy);float w=0.,cv=0.;for(int i=0;i<4;i++){d=vec2(-d.y,d.x);float in_=step(20.,d.x)*step(d.x,98.);w=max(w,smoothstep(5.5,3.,abs(d.y))*step(0.,d.x)*step(d.x,102.));
+        w=max(w,in_*step(0.,d.y)*max(smoothstep(4.5,2.5,abs(d.y-25.)),step(d.y,25.)*smoothstep(4.5,2.5,abs(mod(d.x,19.5)-9.7))));cv=max(cv,step(14.,d.x)*step(d.x,102.)*step(-6.,d.y)*step(d.y,29.));}
+      float hub=length(s-uSpot.xy);w=max(w,smoothstep(12.,9.,hub));cv=max(cv,step(hub,13.));c=mix(c,mix(deep*.62,BONE,w),cv);t.a=max(t.a,cv);}
+    else if(row<1.5){float h=uSpot.w-s.y;if(h>0.&&h<190.){float g=h/190.,u=s.x-uSpot.z-h*.32-sin(h*.055-uT*1.3)*(4.+24.*g);float l=smoothstep(6.*(1.-g)+3.,3.*(1.-g)+1.,abs(u))*step(.10,fract(h*.009-uT*.07))*smoothstep(1.,.75,g);c=mix(c,BONE,l);t.a=max(t.a,l);}}
+    else{float tr=abs(fract(uT/300.+.18)*2.-1.),dirx=fract(uT/300.+.18)<.5?-1.:1.,u=.20+.62*tr,g=614.-30.-92.*pow(sin(3.14159*u),.6)*(.62+.25*sin(u*9.+4.)+.13*sin(u*23.+8.));
+      vec2 q=(s-vec2(u*2048.,g+12.))*vec2(dirx,-1.)/1.4;if(abs(q.x)<60.&&q.y>-8.&&q.y<100.){q.x-=q.y*.10;float st=sin(uT*4.6),b;
+        vec2 h0=vec2(0.,30.),f1=vec2(13.*st,0.),f2=vec2(-13.*st,0.);
+        #define SEG(p,a,b) length((p)-(a)-((b)-(a))*clamp(dot((p)-(a),(b)-(a))/dot((b)-(a),(b)-(a)),0.,1.))
+        float legs=min(SEG(q,h0,f1),SEG(q,h0,f2))-3.6,coat=max(SEG(q,vec2(0.,30.),vec2(0.,56.))-9.+(q.y-30.)*.12,24.-q.y),head=length(q-vec2(3.,71.))-7.5,hat=SEG(q,vec2(-8.,77.),vec2(14.,78.))-2.6,arm=SEG(q,vec2(2.,54.),vec2(25.,46.))-3.,lan=max(abs(q.x-27.)-5.5,abs(q.y-34.)-7.5);
+        b=min(min(min(legs,coat),min(head,hat)),arm);float w=smoothstep(1.2,-1.2,b)*(1.-smoothstep(.5,2.,q.x-1.)*step(coat,-1.5)*.0),y=smoothstep(1.2,-1.2,lan);float cv=smoothstep(8.,6.,min(b,lan)-3.);
+        c=mix(c,max(mix(deep*.62,BONE,w),LAMP*y),cv);t.a=max(t.a,cv);}}
+    if(t.a<.02)discard;float a=smoothstep(.15,.75,t.a);o=vec4(fade(c,px)*a,a);return;}
+  vec3 N=normalize(vN);float s=vM.x,ar=vM.y,face=abs(N.z),N0=uW.z/(6.3*K);                                 /* cuts keep the same spacing whatever the beast's size */
+  float lit=max(0.,dot(N,normalize(vec3(-.52,.74,.42))));
+  float ph=fract(uT*.085)*1.9-.35,wave=exp(-pow((s-ph)*7.,2.))+1.6*exp(-pow((s-uSing*.42+.1)*6.,2.))*step(0.,uSing)*step(uSing,4.);
+  if(part<.5){if(gl_FrontFacing||s>.945)discard;
+    float th=abs(ar*2.-1.);                                                         /* 1 along the back, 0 under the belly */
+    /* cuts run round the body like the hoops of a barrel, and swell where the moon is on them */
+    float mot=noise(vec2(s*26.,ar*20.)),tone=1.02*pow(lit,.95)*(.84+.28*mot)-.06*smoothstep(.35,.0,th)+.10;tone*=smoothstep(.02,.14,tone);
+    float worn=smoothstep(.62,.80,noise(vec2(s*13.+4.,ar*11.)));tone*=1.-.28*worn;tone=min(tone*(.80+.36*noise(vec2(s*70.,8.))),.90);
+    vec2 ey=vec2(s-.126,vP.y+.015);float bend=.9*(N0/150.)*4.*exp(-dot(ey,ey)*2600.)*sign(ey.x)*step(vP.z,1.);
+    ink=cut(s*N0*.92+bend+1.1*noise(vec2(ar*7.,s*5.))+1.5*noise(vec2(s*34.,6.))+.6*cos(ar*TAU)*.6,tone,ar*46.);
+    ink*=mix(1.,.55+.45*smoothstep(.30,.42,noise(vec2(s*19.,3.))),step(.16,s));                                       /* the hand works in runs, and rests */
+    float hh=cut(s*N0*.60+ar*N0*.34,.30*smoothstep(.40,.72,lit)*(1.-worn),ar*30.);ink=max(ink,hh*step(.5,mot));            /* a second set across the brightest part */
+    /* the long grooves of its throat */
+    float bz=smoothstep(.47,.44,th)*smoothstep(.60,.52,s+.05*noise(vec2(ar*60.,1.)))*step(.028,s),g=ar*60.+1.2*sin(s*9.),f1=fwidth(g);
+    float gr=cut(g,(.10+.17*lit+.20*wave*smoothstep(0.,.2,s))*smoothstep(.58,.24,s+.10*(h1(floor(g))-.5)),s*40.);ink=mix(ink,gr*step(f1,.42),smoothstep(.2,.8,bz));
+    /* the blowhole: two lips, and they part when it sings */
+    {vec2 b=vec2((s-.142)/.016,(ar-.052)/.020);float l=length(b),wd=.16+.30*step(0.,uSing)*smoothstep(6.,4.,uSing);ink=mix(ink,smoothstep(.26,.14,abs(l-.95))*step(.12,abs(b.x+b.y*.4)+.2*step(b.y,0.)),step(l,1.35)*step(40.,N0));ink*=1.-smoothstep(wd+.2,wd,abs(b.y))*step(l,.8);}
+    /* the eye: small, old, and it has seen you */
+    vec2 e=vec2(s-.126,vP.y+.015);float ew=.0150,ex=clamp(e.x/ew,-1.,1.),op=1.-.97*exp(-pow((fract(uT*.036)-.5)*150.,2.));op*=uSing>=0.?1.-.6*smoothstep(0.,.8,uSing)*smoothstep(5.,3.,uSing):1.;
+    float ea=fwidth(e.y)*1.1+1e-5,au=1.-ex*ex,yu=.0030*au*op+.0014*ex*au,yl=-.0056*au,off=max(yl-e.y,e.y-yu),big=step(40.,N0);
+    float sock=smoothstep(.0190,.0172,length((e+vec2(0.,-.0008))*vec2(.70,.95)))*big;ink*=1.-sock;
+    float ball=smoothstep(ea,-ea,off)*step(abs(e.x),ew),pu=smoothstep(.0041+ea,.0041-ea,length(e-vec2(-.0018+.002*sin(uT*.13),-.0010+.0020*step(0.,uSing)*smoothstep(0.,.5,uSing)*smoothstep(8.,7.,uSing))));
+    ink=max(ink,ball*(1.-pu)*big);ink=max(ink,smoothstep(.0009,.0003,length(e-vec2(-.0030,.0002)))*ball*big);
+    float lid=e.y-(.0062*au+.0016+.0016*ex);ink=max(ink,smoothstep(ea*2.2,ea*.8,abs(lid))*step(abs(e.x),ew*1.08)*big);                          /* a heavy lid, and two folds under it */
+    for(int i=0;i<5;i++){float fi=float(i),up_=step(fi,1.5),k_=up_>.5?fi:fi-2.,hw=.0190+.0030*k_-.004*h1(fi+3.),x_=(e.x-.0025*(h1(fi+9.)-.5))/hw,arc=1.-x_*x_,yy=up_>.5?.0098+.0036*k_-.0052*(1.-arc)+.0020*x_:-.0088-.0030*k_+.0048*(1.-arc)+.0022*x_;ink=max(ink,smoothstep(ea*1.5*arc+ea*.3,ea*.4*arc,abs(e.y-yy))*step(abs(x_),1.)*big);}      /* folds that follow the skull, above and below */
+    /* the mouth: long, level, and not amused */
+    float mk=clamp(s/.190,0.,1.),ml=vP.y+.014+.062*mk*(1.80-mk)+.016*pow(smoothstep(.62,1.,mk),2.),mv=smoothstep(.200,.176,s);ink*=1.-smoothstep(ea*9.,ea*7.,abs(ml-ea*1.5))*mv;
+    {float wd=ea*(1.9-1.5*mk)*(.75+.5*noise(vec2(s*40.,2.)));ink=max(ink,smoothstep(wd+ea*.5,wd-ea*.4,abs(ml))*step(s,.198));for(int i=0;i<3;i++){float fi=float(i),a0=.030+.042*fi,le=.034+.012*h1(fi),u_=(s-a0)/le,ar_=4.*u_*(1.-u_);ink=max(ink,smoothstep(ea*(.2+1.0*ar_),ea*.3*ar_,abs(ml+ea*(4.2+1.3*fi)))*step(0.,ar_));}}        /* one line, and three short cuts for the lip under it */
+    float ga=fwidth(face),und=smoothstep(.62,.35,th)*smoothstep(.40,.52,s);
+    float bl=ar*46.+.9*sin(s*8.+.5);ink=max(ink,lift(bl,.30*und*smoothstep(.86-.42*h1(floor(bl)+7.),.72-.42*h1(floor(bl)+7.),s)*(.5+.8*h1(floor(bl)+3.)),s*70.,.40)*step(fwidth(bl),.45));                 /* long cuts that run on past the throat to the tail */
+    ink=max(ink,cut(s*N0*.80+1.6*cos(ar*TAU),.42*smoothstep(.50,.88,s)*smoothstep(.75,.35,th)*smoothstep(.95,.30,face)*(.25+1.1*noise(vec2(s*30.,ar*9.)))*smoothstep(.34,.42,noise(vec2(s*24.,5.))),ar*40.));      /* and hoops again where it narrows */
+    for(int i=0;i<4;i++){float fi=float(i);vec2 c=vec2(.044+.0165*fi+.004*h1(fi+1.),.017+.011*h1(fi+5.)),z=vec2(s,vP.y)-c;float l=length(z*vec2(1.,.85+.3*h1(fi+2.))),R=.0036+.0022*h1(fi+9.),gp=max(step(.30,noise(vec2(atan(z.y,z.x)*1.6+fi*3.,2.))),.0);ink=mix(ink,max(smoothstep(ea*1.6,ea*.5,abs(l-R))*gp,smoothstep(ea*1.3,ea*.2,l-R*.26)),smoothstep(R+ea*4.,R+ea*2.6,l)*big);}      /* four old barnacles */
+    {float hv=1.9+1.5*noise(vec2(s*9.,3.))*(1.-und);ink=max(ink,smoothstep(hv*ga+.05,(hv-1.5)*ga+.05,face)*(1.-smoothstep(.85,.90,s))*.98*mix(1.,.80+.20*noise(vec2(s*31.,9.)),und));}                                    /* its outline */
+  }else{
+    float e=vM.w,t=part<1.5?ar:s,ed=min(e,1.-e),de=fwidth(e),n=part<1.5?15.*t/(e+.26):e*9.+1.5*t;
+    float tone=part<1.5?.66*smoothstep(.16+.30*h1(floor(n)+2.),.85,e)*smoothstep(.95,.40,t+.25*(h1(floor(n))-.5))*(.45+.75*h1(floor(n)+5.)):(part>2.5?.16+.55*smoothstep(.2,1.,e):.10);
+    ink=cut(n+.4*noise(vec2(t*9.,e*4.)),tone,(part<1.5?e:t)*22.)*step(part<1.5?fwidth(n):de*11.,.75);
+    if(part<1.5){float fn=(t+.10)*34./(1.+1.6*e)+1.2*noise(vec2(t*7.,e*3.));ink=cut(fn,(.16+.62*smoothstep(.0,.9,e)*(.55+.6*h1(floor(fn)+3.))+.25*step(vP.z,0.)*e)*smoothstep(.0,.16,t+.10*e),e*20.);ink=max(ink,smoothstep(de*2.3,de*1.1,e));ink=max(ink,smoothstep(de*(2.9-1.7*t),de*(1.7-1.2*t),1.-e));}else{ink=max(ink,smoothstep(de*2.1,de*1.1,ed));ink=max(ink,smoothstep(fwidth(t)*2.,fwidth(t),1.-t));}
+    if(part<1.5){ink*=smoothstep(.03,.13,t+.07*e);}
+  }
+  if(part>.5&&part<1.5)lit=.10+.42*vM.w;
+  vec3 body_=mix(deep*.70,mix(mid,pale,.62),smoothstep(.0,.95,lit+.12*smoothstep(.35,.9,face)*step(part,.5)));vec3 c=mix(body_,BONE,ink*(.72+.28*smoothstep(.1,.6,lit)));o=vec4(fade(c,px),1.);}`, ['p', 'n', 'm']);
+
+      this.whale = build(k); sm = k.mesh([['a', 2]], new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]));
+      // { const t = k.tex(0, 0, { mip: true }); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, im); g.generateMipmap(g.TEXTURE_2D); return t; };
+      if (!ground || !fore || !stamp || !skin) throw new Error('leviathan'); return pictures(k, 'leviathan', ['isle', 'plate', 'bits']).then(T => { isle = T.isle; plate = T.plate; this.bits = T.bits; });
+    },
+    paint: () => ({ isle: paint(), plate: stamps(), bits: bits() }),
+    enter() { tint.reset(); water = []; fresh = [1, 1, 1, 1]; front = [-9, -9, -9, -9]; hop = [0, 0, 0, 0]; hv = [0, 0, 0, 0]; },
     frame(k, f) {
-      const h = f.H, t = f.t, dt = Math.min(.05, f.dt), pk = k.smooth(0, 1, f.pk), F = [f.box[0] / h, f.box[1] / h, f.box[2] / h], C = tint.at(k, f), A = f.W / h, tall = A < 1, slot = i => F[0] + k.xs[i] * F[2], left = nowIn(), since = f.turn;
-      const U = tall ? .50 : k.mix(1, .74, pk), P = .00082 * U, wl = tall ? .20 : k.mix(.145, .15, pk);                    // P: what one point of the painting is on the screen
-      S.sky(f, C, { moon: tall ? [A * .78, k.mix(.87, .93, pk), k.mix(.055, .036, pk), 9] : [k.mix(.17, .10, pk), k.mix(.80, .86, pk), k.mix(.085, .055, pk), 9] });
-      const far = { sea: C.s2, mul: C.sea }; S.sea(T.sea, f, A, wl + .125 * U, .30, 1.35, .0060, .008, 1, { ...far, mix: .50 }); S.sea(T.sea, f, A, wl + .065 * U, .32, 1.7, .0110, .010, 4, { ...far, mix: .22 });
-      /* ---------- the whale: it breathes in before the minute, and sinks a little; it blows, and rises ---------- */
-      const want = left < 1.6 ? -.022 * k.smooth(1.6, .3, left) : since >= 0 && since < 1.4 ? .016 : 0; sinkv += ((want - sink) * 26 - sinkv * 6.5) * dt; sink += sinkv * dt;
-      const X0 = slot(3) - 1668 * P, Y0 = wl + .034 * U + sink * U + .009 * Math.sin(t * .47), pitch = .016 * Math.sin(t * .47 - 1.1) + sink * .5, bend = s => { const e = (1 - s) * (1 - s); return .046 * U * e * Math.sin(t * .80 + s * 2.6); };
-      const spine = s => { const x = s * WW * P, dx = x - 1300 * P; return [X0 + x - Math.sin(pitch) * bend(s), Y0 + dx * Math.sin(pitch) + bend(s)]; }, on = (px, py) => { const s = px / WW, [x, y] = spine(s), a = spine(s - .02), b = spine(s + .02), an = Math.atan2(b[1] - a[1], b[0] - a[0]), d = (480 - py) * P; return [x - Math.sin(an) * d, y + Math.cos(an) * d, an]; };
-      const W = { sea: C.s1 };
-      { const r = on(92, 578), up = Math.sin(t * .80 - .7), z = 620 * P; S.quad(T.limbs, r[0] + .010 * U, r[1], z, z * (.72 + .20 * up), { ...W, cut: [0, 0, .5, 1], px: .5, py: .90, rot: r[2] + .62 + .16 * up, skew: -.10 }); }
-      S.ribbon(T.whale, s => { const [x, y] = spine(s), a = spine(s - .01), b = spine(s + .01), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x, y, -(b[1] - a[1]) / l, (b[0] - a[0]) / l, WH * P / 2, WH * P / 2]; }, W);
-      /* its eye follows what is going on */
-      const go = since >= 0 && since < 3 ? [.2, 1] : [.55 * Math.sin(t * .23) + .3, .35 + .45 * Math.sin(t * .17 + 1)]; gaze = gaze.map((v, i) => v + (go[i] - v) * Math.min(1, dt * 3)); const bl = (t * .115) % 1, lid = Math.max(bl > .955 ? Math.sin((bl - .955) / .045 * Math.PI) : 0, left < 1.4 ? k.smooth(1.4, .5, left) * .8 : since >= 0 && since < .5 ? .8 * (1 - since * 2) : 0), E = on(1530, 562), ez = 92 * P, open = Math.max(.06, 1 - lid);
-      S.quad(T.small, E[0], E[1], ez, ez * open, { ...W, cut: [0, 0, 1 / 3, 1], rot: E[2] }); S.quad(T.small, E[0] + gaze[0] * ez * .10, E[1] + (gaze[1] * .10 - .02) * ez * open, ez * .66, ez * .66 * open, { ...W, cut: [1 / 3, 0, 1 / 3, 1], rot: E[2] });
-      { const a = on(1160, 800); S.quad(T.limbs, a[0], a[1], 512 * P, 512 * P, { ...W, cut: [.5, 0, .5, 1], px: .1, py: .14, rot: -1.05 + .22 * Math.sin(t * .62), flip: 1 }); }
-      /* lamps, smoke, and the one with the scarf */
-      const lamp = C.lamp[0]; if (lamp > .02) { for (const [a, b, z] of [[792, 366, 190], [912, 346, 230], [1096, 340, 170], [1330, 196, 380 + 26 * Math.sin(t * .9)]]) { const q = on(a, b); S.quad(T.bits, q[0], q[1], z * P, z * P, { cut: BIT(3), mul: [1, .80, .42], sea: C.s1, fade: .46 * lamp }); } }
-      if (t > nextSmoke) { nextSmoke = t + 1.5; const q = on(812, 226); smoke.push({ x: q[0], y: q[1], t, s: rnd(.8, 1.2) }); } smoke = smoke.filter(q => t - q.t < 7); for (const q of smoke) { const u = (t - q.t) / 7, z = (.016 + .046 * u) * U * q.s; S.quad(T.bits, q.x - .10 * U * u * u - .012 * U * Math.sin(u * 7 + q.t), q.y + .105 * U * u, z, z, { cut: BIT(1), mul: C.halo, fade: .75 * Math.min(1, u * 8) * (1 - u) }); }
-      { const q = on(1448, 372), z = 100 * P, gust = since >= 0 && since < 2.5 ? 1.6 - since * .5 : 1; S.quad(T.small, q[0], q[1] + .003, z, z, { ...W, cut: [2 / 3, 0, 1 / 3, 1], py: .88, rot: q[2] + .04 * Math.sin(t * .9) }); const nx = q[0] - z * .12, ny = q[1] + z * .40; S.ribbon(T.bits, s => { const x = nx - s * z * .95, y = ny + s * z * (.10 + .22 * (gust - 1)) + z * .13 * s * Math.sin(t * 3.1 * gust - s * 5); return [x, y, 0, 1, z * .075, z * .075]; }, { n: 14, cut: [.70, .70, .02, .02], flat: 1, sea: [.80, .24, .18] }); }
-      /* ---------- the breath ---------- */
-      const hole = on(1668, 398), G = 1.35; let blow = 0;
-      if (since >= 0 && since < 4) { const L = [3, 2, 1, 0].filter(i => due[i]);
-        L.forEach((i, n) => { const lag = n * .28, e = since - lag, top = F[1] + .62 * F[2], bot = F[1] - .60 * F[2]; if (e < 0) return; blow = Math.max(blow, 1 - k.smooth(.9, 1.7, e));
-          const rise = k.smooth(.12, 1.05, e); front[i] = e < 1.15 ? -.64 + 1.30 * rise : -9; if (e >= 1.15) fresh[i] = 1; if (e > .12 && !(due[i] & 2)) { due[i] |= 2; hv[i] += .95; }
-          if (e < 1.5 && Math.random() < dt * 90) { const x1 = slot(i) + rnd(-.17, .17) * F[2], y1 = k.mix(bot, top, Math.random() * Math.min(1, .3 + rise)), vy = Math.sqrt(2 * G * Math.max(.02, y1 - hole[1])), T1 = vy / G; water.push({ x: hole[0], y: hole[1], vx: (x1 - hole[0]) / T1, vy, s: rnd(.010, .026) * U, t }); water.push({ x: hole[0], y: hole[1], vx: (x1 - hole[0]) / T1 + rnd(-.03, .03), vy: vy * rnd(.7, .98), s: rnd(.008, .018) * U, t }); } }); blew = t; }
+      const h = f.H, t = f.t, dt = Math.min(.05, f.dt), pk = k.smooth(0, 1, f.pk), C = tint.at(k, f), A = f.W / h, tall = A < 1, F = [f.box[0] / h, f.box[1] / h, f.box[2] / h], slot = i => F[0] + k.xs[i] * F[2], left = nowIn(), since = f.turn, U = tall ? .62 : 1;
+      const want = left < 1.6 ? -.024 * k.smooth(1.6, .3, left) : since >= 0 && since < 1.4 ? .018 : 0; sinkv += ((want - sink) * 26 - sinkv * 6.5) * dt; sink += sinkv * dt;
+      const stroke = t * .50 + .22 * Math.sin(t * .17); swum += dt * (.040 + .010 * Math.cos(stroke));
+      const L = (tall ? A * 1.75 : Math.min(f.W / h * .74, 1.64) * (1 - .18 * pk)) * h, me = { W: [0, h * ((tall ? .235 : .185) + .010 * Math.sin(t * .31) + sink), L, 0], V: [.34 + .10 * Math.sin(t * .061), .20 + .025 * Math.sin(t * .083), .045 * Math.sin(t * .11), stroke] };
+      pose = me; me.W[0] = slot(3) * h - where(.142, .058, 0)[0]; { const top = where(.435, .165, 0)[1], cap = f.box[1] - f.box[2] * .565; if (top > cap) me.W[1] -= top - cap; }
+      const hole = where(.142, .056, 0).map(v => v / h), at_ = [swum, 0], moon = tall ? [A * .80, k.mix(.895, .945, pk), k.mix(.050, .030, pk)] : [k.mix(.20, .085, pk), k.mix(.80, .87, pk), k.mix(.098, .062, pk)], bow = [where(.004, -.03, 0)[0] / h, where(.90, 0, 0)[0] / h], use = (p, v) => k.use(p, { ...C, uAt: at_, uBow: [Math.max(...bow), Math.min(...bow)], ...v });
+      k.blend(null); k.into(null); use(ground, { uMoon: moon }); k.fill(); k.blend('over'); if (f.dim < .995) {
+      const print = (r, cut, tilt, turn, wl = -99) => { use(stamp, { uP: plate, uAtR: r, uCut: cut, uTilt: tilt, uTurnX: turn, uWl: wl }); sm.draw(); };
+      print([moon[0] * h, moon[1] * h, moon[2] * 1.32 * h, moon[2] * 1.32 * h], [0, 0, .5, 1], .05 * Math.sin(t * .09) - .10, 1);
+      if (!tall && pk < .98) { const bs = h * .072, by = .285 + .008 * Math.sin(t * .8); print([(A - .115 + pk * .4 + .010 * Math.sin(t * .05)) * h, by * h, bs, bs], [.5, 0, .5, 1], .06 * Math.sin(t * .8 + .9), -1, by * h - .74 * bs); }
+      use(skin, { uW: me.W, uV: me.V, uP: isle, uSing: since >= 0 && since < 8 ? since : -1, uSpot: [...spots.mill, ...spots.smoke], uIsl: 1 }); this.whale.draw();
+      /* the breath: a sheaf of cuts that leaves the blowhole together and opens as it climbs */
+      let blow = 0; const arcs = [], G = 1.35, full = since >= 0 && since < 4, B = this.bits;
+      if (full) { [3, 2, 1, 0].filter(i => due[i]).forEach((i, n) => { const e = since - n * .42; if (e < 0) return; blow = Math.max(blow, 1 - k.smooth(.8, 1.6, e)); const rise = k.smooth(.10, .95, e); front[i] = e < 1.05 ? -.88 + 1.78 * rise : -9; if (e >= 1.05) fresh[i] = 1; if (e < 1.05 && n) arcs.push([i, k.smooth(0, .22, e) * (1 - k.smooth(.75, 1.05, e))]); if (e > .12 && !(due[i] & 2)) { due[i] |= 2; hv[i] += .95; }
+          if (e < 1.5 && Math.random() < dt * 70) { const x1 = slot(i) + rnd(-.18, .18) * F[2], y1 = F[1] + F[2] * k.mix(-.6, .6, Math.random() * Math.min(1, .3 + rise)), vy = Math.sqrt(2 * G * Math.max(.02, y1 - hole[1])), T1 = vy / G; water.push({ x: hole[0], y: hole[1], vx: (x1 - hole[0]) / T1, vy, s: rnd(.007, .018) * U, t }); } }); }
       else for (let i = 0; i < 4; i++) { front[i] = -9; fresh[i] = 1; }
       for (let i = 0; i < 4; i++) { hv[i] += (-70 * hop[i] - 7.5 * hv[i]) * dt; hop[i] += hv[i] * dt; }
-      if (t - puffAt < .8) { blow = Math.max(blow, .55 * (1 - (t - puffAt) / .8)); if (Math.random() < dt * 70) water.push({ x: hole[0], y: hole[1], vx: rnd(-.10, .10), vy: rnd(.45, .85) * Math.sqrt(U), s: rnd(.010, .022) * U, t }); }
-      if (blow > .01) { const full = since >= 0 && since < 4, ht = full ? Math.max(.05, F[1] - .30 * F[2] - hole[1]) * k.smooth(0, .22, since) : .20 * U * blow; for (const [wd, col, fa] of [[.034, C.foam, .55], [.018, [1, 1, 1], .9]]) S.ribbon(T.bits, s => [hole[0] + .008 * U * s * Math.sin(s * 5 - t * 9), hole[1] + ht * s, 1, 0, wd * U * blow * (.45 + 1.0 * s * s) * Math.sqrt(1 - s ** 5) * (1 + .10 * Math.sin(s * 11 - t * 16)), wd * U * blow * (.45 + 1.0 * s * s) * Math.sqrt(1 - s ** 5) * (1 + .10 * Math.sin(s * 9 - t * 14))], { n: 22, cut: [.70, .70, .02, .02], flat: 1, sea: col, fade: fa }); }
-      S.figures(f, { uSq: [1, 1, 1, 1], uHop: hop, uNew: fresh, uFront: front, uFat: .013 });
-      for (const q of water) { q.vy -= G * dt; q.x += q.vx * dt; q.y += q.vy * dt; } water = water.filter(q => t - q.t < 2.2 && q.y > wl - .03); if (water.length > 170) water.splice(0, water.length - 170);
-      for (const q of water) { const v = Math.hypot(q.vx, q.vy); S.quad(T.bits, q.x, q.y, q.s, q.s * (1.1 + v * .6), { cut: BIT(0), rot: Math.atan2(q.vy, q.vx) + (q.vy > 0 ? -1.57 : 1.57), mul: q.s > .017 * U ? C.foam : [1, 1, 1], fade: Math.min(1, (2.2 - (t - q.t)) * 2.5) }); }
-      /* the sea in front of it */
-      S.sea(T.sea, f, A, wl - .138 * U, .30, 2.0, .0190, .012, 2.2, { sea: C.s1, mul: C.sea }); S.sea(T.sea, f, A, wl - .185 * U, .32, 2.5, .0290, .014, 5.4, { sea: C.s1, mul: C.sea.map(v => v * .88) });
+      if (t - puffAt < 1) blow = Math.max(blow, .6 * (1 - (t - puffAt)));
+      if (blow > .01) { const ht = full ? Math.max(.06, F[1] - .25 * F[2] - hole[1]) * k.smooth(0, .25, since) : .22 * U * blow; for (let q = 0; q < 11; q++) { const a = (q - 5) / 5, tall_ = 1 - .34 * a * a - .10 * (q & 1), wd = (.0052 - .0022 * Math.abs(a)) * U * Math.sqrt(blow); S.ribbon(B, s => { const y = ht * tall_ * (s < .82 ? Math.sin(s / .82 * 1.5708) : 1 - (s - .82) * .9), x = a * ht * (.06 + .42 * s * s) + .004 * Math.sin(s * 9 - t * 8 + q); return [hole[0] + x, hole[1] + y, 1, 0, wd * Math.sin(Math.PI * Math.min(1, .12 + s * .88)) * (1 + .25 * Math.sin(s * 14 - t * 13 + q * 2)), wd * Math.sin(Math.PI * Math.min(1, .12 + s * .88))]; }, { n: 24, cut: [.70, .70, .02, .02], flat: 1, sea: C.bone, fade: Math.min(1, blow * 1.6) }); } }
+      /* and it leans over to reach the others */
+      for (const [i, on] of arcs) for (let q = 0; q < 6; q++) { const a = (q - 2.5) / 2.5, x1 = slot(i) + a * .17 * F[2], y1 = F[1] - .40 * F[2], up = .10 + .035 * q, wd = (.0046 - .0012 * Math.abs(a)) * U * on; S.ribbon(B, s => [hole[0] + (x1 - hole[0]) * s, hole[1] + (y1 - hole[1]) * s + 4 * up * s * (1 - s) * .55, .3, .95, wd * (.5 + .5 * Math.sin(s * 21 - t * 17 + q * 2)), wd * (.4 + .6 * s)], { n: 28, cut: [.70, .70, .02, .02], flat: 1, sea: C.bone, fade: on }); }
+      S.colours(C); S.figures(f, { uSq: [1, 1, 1, 1], uHop: hop, uNew: fresh, uFront: front, uFat: .013 });
+      for (const q of water) { q.vy -= G * dt; q.x += q.vx * dt; q.y += q.vy * dt; } water = water.filter(q => t - q.t < 2.2 && q.y > .10); if (water.length > 110) water.splice(0, water.length - 110);
+      for (const q of water) { const v = Math.hypot(q.vx, q.vy); S.quad(B, q.x, q.y, q.s * .62, q.s * (1.3 + v * 1.4), { cut: BIT(0), rot: Math.atan2(q.vy, q.vx) + (q.vy > 0 ? -1.57 : 1.57), mul: C.bone, sea: C.bone, fade: Math.min(1, (2.2 - (t - q.t)) * 2.5) }); }
+      use(fore, {}); k.fill();
       if (f.tap[3] && f.tap[2] !== tapSeen && t - f.tap[2] < .3) { tapSeen = f.tap[2]; const x = f.tap[0] / h, y = f.tap[1] / h, i = [0, 1, 2, 3].find(i => Math.abs(x - slot(i)) < .36 * F[2] && Math.abs(y - F[1]) < .6 * F[2]); if (i !== undefined) hv[i] += .7; else { puffAt = t; sinkv += .10; } }
-      S.end();
+      } S.end();
     },
   };
 })();
