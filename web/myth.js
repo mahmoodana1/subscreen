@@ -242,6 +242,7 @@ return {
     (document.fonts ? document.fonts.load(th.font.replace('$', 100), '0123456789') : Promise.resolve()).then(go, go);
   },
   tap(x, y) { const s = canvas.height / innerHeight; tap[0] = x * s; tap[1] = canvas.height - y * s; tap[2] = T; tap[3] = 1; cur?.tap?.(kit, tap); },
+  holds(x, y) { return !!cur?.holds?.(x / innerHeight, 1 - y / innerHeight); },   // something here that likes to be touched
   get on() { return ready; },
   // o: { dim, time 'HHMM', next 'HHMM', box: DOMRect of the clock, alpha, panel: DOMRect|null, day }
   frame(dt, o) {

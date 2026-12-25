@@ -877,10 +877,10 @@ Myth.themes.urushi = (() => {
      A shape is { p: hips, m: how far the back is arched, c: chest, h: head, a: where the nose points, e: how the ears are laid } */
   const mixN = (a, b, k) => typeof a === 'number' ? a + (b - a) * k : a.map((v, i) => mixN(v, b[i], k)), mixS = (a, b, k) => { const o = {}; for (const n in a) o[n] = mixN(a[n], b[n], k); return o; };
   const ss = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, s5 = v => { v = Math.max(0, Math.min(1, v)); return v * v * v * (v * (v * 6 - 15) + 10); };
-  const SIT = { p: [-.02, .27], m: .150, c: [.35, .42], h: [.52, .67], a: -.14, e: [1.62, 2.02] };
-  const LOAF = { p: [-.02, .25], m: .135, c: [.37, .33], h: [.56, .52], a: -.22, e: [2.42, 2.72] };
-  const GRAZE = { p: [-.02, .29], m: .125, c: [.37, .30], h: [.63, .225], a: -.90, e: [1.90, 2.30] };
-  const GAZE = { p: [-.02, .27], m: .10, c: [.33, .48], h: [.45, .755], a: .24, e: [1.95, 2.30] };
+  const SIT = { p: [-.02, .232], m: .150, c: [.35, .42], h: [.52, .67], a: -.14, e: [1.62, 2.02] };
+  const LOAF = { p: [-.02, .222], m: .135, c: [.37, .33], h: [.56, .52], a: -.22, e: [2.42, 2.72] };
+  const GRAZE = { p: [-.02, .240], m: .125, c: [.37, .30], h: [.63, .225], a: -.90, e: [1.90, 2.30] };
+  const GAZE = { p: [-.02, .232], m: .10, c: [.33, .48], h: [.45, .755], a: .24, e: [1.95, 2.30] };
   const REAR = { p: [.09, .37], m: .035, c: [.19, .74], h: [.21, .97], a: .40, e: [2.30, 2.68] };
   // one bound, from fore feet down to fore feet down
   const RUN = [
@@ -898,7 +898,7 @@ Myth.themes.urushi = (() => {
   }
   /* a run is a number of bounds from one seat to another. It starts and ends on the hind feet (PH of the way through a bound).
      Every foot has a list of places where it stands: [from, until, where], in bounds; in between it swings. */
-  const PH = .38, FORE = .55, HIND = .33;
+  const PH = .38, FORE = .58, HIND = .43;
   function journey(x0, x1, n, off) {
     const X = u => { const k = Math.max(0, Math.min(1, (u - PH) / n)); return x0 + (x1 - x0) * k; }, S = (x1 - x0) / n, feet = [];
     for (let f = 0; f < 4; f++) { const hind = f > 1, far = f & 1, lag = hind ? far * .025 : far * -.055, L = [[-99, hind ? .60 + lag : .43 + lag, x0 + (hind ? HIND : FORE)]];
@@ -915,17 +915,17 @@ Myth.themes.urushi = (() => {
     const out = [], put = (a, ra, b, rb) => out.push([a[0], a[1], ra, b[0], b[1], rb]), G = o.ground, P = q.p, C = q.c, br = o.breath || 0;
     const dx = C[0] - P[0], dy = C[1] - P[1], dl = Math.hypot(dx, dy) || 1, M = [(P[0] + C[0]) / 2 - dy / dl * q.m, (P[1] + C[1]) / 2 + dx / dl * q.m];
     const H = q.h, ca = Math.cos(q.a), sa = Math.sin(q.a), hd = (x, y) => [H[0] + ca * x - sa * y, H[1] + sa * x + ca * y];
-    const hind = (f, far) => { const [x, up, sw] = o.feet[f], hip = [P[0] + .05 + far * .05, P[1] + .015], g = G(x), stand = 1 - Math.min(1, sw * 1.4), toe = [x, g + .030 + up], back = Math.max(0, Math.min(1, (P[0] + .16 - x) / .5)), an = Math.PI + (-.10 - 1.05 * back) * stand + (sw ? (-.95 * sw) : 0) + (o.tip || 0), hk = [toe[0] + Math.cos(an) * .30, toe[1] - Math.sin(an) * .30 + .004]; const st = o.stand || 0, [kn, h2] = bend(hip, hk, .335 - .085 * st, .315 - .02 * st, 1); toe[0] += .055 * st; return [hip, kn, h2, [h2[0] + toe[0] - hk[0], h2[1] + toe[1] - hk[1]]]; };
+    const hind = (f, far) => { const [x, up, sw] = o.feet[f], hip = [P[0] + .05 + far * .05, P[1] + .015], g = G(x), stand = 1 - Math.min(1, sw * 1.4), toe = [x, g + .030 + up], back = Math.max(0, Math.min(1, (P[0] + .16 - x) / .5)), an = Math.PI + (-.10 - 1.05 * back) * stand + (sw ? (-.95 * sw) : 0) + (o.tip || 0), hk = [toe[0] + Math.cos(an) * .33, toe[1] - Math.sin(an) * .33 + .004]; const st = o.stand || 0, fold = .70 + .30 * ss(.26, .46, Math.hypot(hk[0] - hip[0], hk[1] - hip[1])), [kn, h2] = bend(hip, hk, (.335 - .06 * st) * fold, (.315 - .02 * st) * fold, 1);   /* folded, the thigh comes toward us and looks shorter: the knee stays behind the toes */ return [hip, kn, h2, [h2[0] + toe[0] - hk[0], h2[1] + toe[1] - hk[1]]]; };
     const fore = (f, far) => { const sh = [C[0] + .045 + far * .035, C[1] - .055], [x, up] = o.feet[f], w = o.paw?.[f], t = w || [x - .015, G(x) + .032 + up]; const [el, w2] = bend(sh, t, .245 + .05 * (o.stretch || 0), .255 + .04 * (o.stretch || 0), -1); return [sh, el, w2]; };
     const ear = (an, far) => { const b = hd(-.045 + far * .045, .085), l = .26, w = o.earBend?.[far] || 0, a1 = an + q.a * .7, a2 = a1 + .24 + w * 1.1, m = [b[0] + Math.cos(a1) * l, b[1] + Math.sin(a1) * l]; return [b, m, [m[0] + Math.cos(a2) * .27, m[1] + Math.sin(a2) * .27]]; };
     const lobe = (an, far, k) => { const [b0, m, e] = ear(an, far), at = u => [(1 - u) * (1 - u) * b0[0] + 2 * u * (1 - u) * m[0] + u * u * e[0], (1 - u) * (1 - u) * b0[1] + 2 * u * (1 - u) * m[1] + u * u * e[1]], P = [0, .36, .68, 1].map(at); put(P[0], .034 * k, P[1], .060 * k); put(P[1], .060 * k, P[2], .053 * k); put(P[2], .053 * k, P[3], .010); }; lobe(q.e[1], 1, .92);
     const palm = (b, c, f) => { const k = o.paw?.[f] ? Math.min(1, Math.max(0, (c[1] - .10) / .25)) : 0, l = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1; return [c[0] + .058 * (1 - k) + (c[0] - b[0]) / l * .05 * k, c[1] - .004 + (c[1] - b[1]) / l * .05 * k]; };
     let a, b, c, d;
-    [a, b, c, d] = hind(3, 1); put(a, .150, b, .085); put(b, .078, c, .042); put(c, .042, d, .036);
+    [a, b, c, d] = hind(3, 1); put(a, .150, b, .085); put(b, .074, c, .036); put(c, .034, d, .040);
     [a, b, c] = fore(1, 1); put(a, .085, b, .056); put(b, .052, c, .036); put(c, .036, palm(b, c, 1), .032);
     const st = o.stand || 0; put(P, .238 + .022 * st, M, .222 - .018 * st + br * .008); put(M, .222 - .018 * st + br * .012, C, .188 - .022 * st + br * .010); put(C, .182 - .034 * st, [H[0] - ca * .045, H[1] - sa * .045 - .03], .118 - .016 * st); put(hd(-.02, .012), .138, hd(.128, -.030), .074); put(hd(.012, -.050), .104, hd(.112, -.055), .062); { const t = [P[0] - .240, P[1] + .050 + (o.tail || 0)]; put(t, .066, [t[0] - .040, t[1] + .052], .060); }
     [a, b, c] = fore(0, 0); put(a, .112, b, .070); put(b, .058, c, .032); put(c, .034, palm(b, c, 0), .041);
-    [a, b, c, d] = hind(2, 0); put(a, .196 + .012 * st, b, .102 + .022 * st); put(b, .084 + .026 * st, c, .044 + .014 * st); put(c, .044, d, .038);
+    [a, b, c, d] = hind(2, 0); put(a, .196 + .012 * st, b, .102 + .022 * st); put(b, .080 + .016 * st, c, .036 + .006 * st); put(c, .034, d, .041);
     lobe(q.e[0], 0, 1);
     return { cones: out, eye: hd(.048, .036), nose: hd(.195, -.020), dir: [ca, sa], head: hd };
   }
@@ -960,7 +960,7 @@ void main(){vec2 uv=uCut.xy+v*uCut.zw;vec4 c=texture(uP,uv);if(c.a<.01)discard;i
   /* black lacquer: a flat, still face with a narrow shoulder, the lamp running along the shoulder, and the gold of the screen in it.
      uHit is how long ago each figure was touched, and uAtX where: the new figure flows out from that point */
   const LACQUER = LAMP + `
-out vec4 o;uniform vec4 uXs,uHit,uPull,uRun;                                                           /* uPull: where the paw is, how thick the thread to it, how long it has held */
+out vec4 o;uniform vec4 uXs,uHit,uPull,uRun;uniform vec3 uDip;                                                           /* uPull: where the paw is, how thick the thread to it, how long it has held */
 float pick(vec4 v,float x){return x<0.?(x<-uBox.w?v.x:v.y):(x<uBox.w?v.z:v.w);}
 float at(sampler2D s,vec2 q){return texture(s,vec2(q.x,-q.y)/uSpan+.5).r+length(max(abs(q)-uSpan*.49,0.));}
 float D(vec2 q,float x){float mid=step(abs(x),.20);if(mid>.5)return at(uB,q);float e=pick(uHit,x);if(e<0.)return at(uA,q);if(e>3.2)return at(uB,q);
@@ -971,6 +971,7 @@ float D(vec2 q,float x){float mid=step(abs(x),.20);if(mid>.5)return at(uB,q);flo
   return mix(mix(b_,a_,h)-j*h*(1.-h),b_,smoothstep(.8,1.,m))-.010*go*sin(w*13.);}
 /* where the paw holds it the lacquer swells to meet it, and when the paw goes it draws a thread after it, thinner and thinner, until that lets go */
 float DD(vec2 q){float d=D(q,q.x);
+  if(uDip.z>.002){float r=uDip.z*smoothstep(.07,-.01,D(uDip.xy,uDip.x));if(r>.002){float t=length(q-uDip.xy)-r,j=.10,h=clamp(.5+.5*(t-d)/j,0.,1.);d=mix(t,d,h)-j*h*(1.-h)*smoothstep(0.,.05,r);}}
   if(uRun.w>.5){float x=clamp(q.x,uRun.x,uRun.y),t=length(q-vec2(x,-.445-.008*sin(q.x*7.)))-uRun.z*(.72+.28*sin(q.x*9.+2.))-.022*exp(-pow((q.x-uRun.y)/.07,2.)),j=.09,h=clamp(.5+.5*(t-d)/j,0.,1.);d=mix(t,d,h)-j*h*(1.-h);}      /* the run from one figure to the next, with a bead at the head of it */
   if(uPull.z<=0.)return d;vec2 a=vec2(uPull.x,-.47),b=uPull.xy,e=b-a,v=q-a;float h=clamp(dot(v,e)/max(dot(e,e),1e-4),0.,1.),w=uPull.z*(1.-uPull.w*.75*sin(3.14159*clamp(h*1.1,0.,1.)))*mix(1.,.8,h),t=length(v-e*h)-w,j=.07;h=clamp(.5+.5*(t-d)/j,0.,1.);return mix(t,d,h)-j*h*(1.-h);}
 void main(){vec2 q=(gl_FragCoord.xy-uBox.xy)/uBox.z,p=gl_FragCoord.xy/uRes.y;if(abs(q.x)>uSpan.x*.5||abs(q.y)>1.)discard;float aa=.75/uBox.z,d=DD(q);d/=clamp(length(vec2(dFdx(d),dFdy(d)))*uBox.z,.12,1.);
@@ -1008,14 +1009,15 @@ void main(){vec2 p=gl_FragCoord.xy/uRes.y;float deep=uAt.y+.004-p.y;if(uMir>.5){
   d=skin(q,9,15,22.,n);vec2 nb=n;float db=d;
   if(d<px){vec3 c=paint(q,d,n,W,px,0.,1.);vec2 e=q-uEye;e=vec2(dot(e,uDir),dot(e,vec2(-uDir.y,uDir.x)));
     c=mix(c,vec3(.62,.40,.27),.42*exp(-dot(e*vec2(9.,12.),e*vec2(9.,12.))));                                                          /* the warm ring of fur round the eye */
-    float op=1.-uLid,lx=e.x/.036,al_=max(1.-lx*lx,0.),up=.030*sqrt(al_)*op-.004,lo=-.024*sqrt(al_);float ey=max(e.y-up,lo-e.y);float in_=smoothstep(px,-px,ey)*step(abs(lx),1.);
+    float op=1.-uLid,lx=e.x/.036,al_=max(1.-lx*lx,0.),rt=sqrt(al_),up=mix(-.013*rt+.004,.030*rt-.004,op),lo=mix(-.020*rt+.003,-.024*rt,op);float ey=max(e.y-up,lo-e.y);float in_=smoothstep(px,-px,ey)*step(abs(lx),1.);
     c=mix(c,vec3(.085,.040,.028),in_);c=mix(c,vec3(.42,.20,.10),in_*smoothstep(.2,-.9,e.y/.026)*.75);c=mix(c,vec3(1.,.95,.84),smoothstep(.0062+px,.0062-px,length(e-vec2(.010,.0105)))*op);
     c=mix(c,vec3(.10,.05,.03),smoothstep(.0042+px,.0042-px,abs(e.y-up-.001))*step(abs(lx),1.02)*.8);
     vec2 m=q-uNose;m=vec2(dot(m,uDir),dot(m,vec2(-uDir.y,uDir.x)));c=mix(c,vec3(.56,.33,.26),smoothstep(.017+px,.017-px,length((m+vec2(.008,-.004))*vec2(1.,1.25))));
     float mo=abs(m.y+.034+.35*(m.x+.05)*(m.x+.05)*6.);c=mix(c,vec3(.36,.19,.13),smoothstep(.0045+px,.0045-px,mo)*smoothstep(-.056,-.040,m.x)*smoothstep(.0,-.012,m.x)*.85);
     lay(r,c,smoothstep(px,-px,d));}
   d=skin(q,15,18,40.,n);if(d<px){float root=smoothstep(.07,.21,length(q-uH[30].xy));float k=mix(.0,1.,root);vec3 c=paint(q,d,n,W,px,0.,k);c=mix(c,vec3(.10,.045,.035),uInk*smoothstep(.062,.030,length(q-uH[35].xy-vec2(.008,.012))+.030*(noise(q*46.)-.5)));float a=smoothstep(px,-px,d)*mix(1.,smoothstep(.0,.055,-d+root*.06),smoothstep(.0,-.035,db));lay(r,c,a);}
-  d=skin(q,18,21,34.,n);if(d<px){float back=smoothstep(-.15,.55,dot(normalize(n+1e-5),normalize(vec2(.9,.12)))),low=smoothstep(.22,.36,length(q-uH[36].xy));vec3 c=paint(q,d,n,W,px,0.,max(back,low));float a=smoothstep(px,-px,d)*mix(1.,mix(smoothstep(.0,.10,-d),1.,max(back,low)),smoothstep(.0,-.035,db));lay(r,c,a);}
+  d=skin(q,18,21,34.,n);if(d<px){float back=smoothstep(-.15,.55,dot(normalize(n+1e-5),normalize(vec2(.9,.12)))),low=smoothstep(.22,.36,length(q-uH[36].xy));vec3 c=paint(q,d,n,W,px,0.,max(back,low));vec2 tf=normalize(uH[41].xy-uH[40].xy),tq=q-uH[41].xy;tq=vec2(dot(tq,tf),dot(tq,vec2(-tf.y,tf.x)));float tl=min(abs(tq.y-.013+.10*tq.x),abs(tq.y+.011+.06*tq.x));c=mix(c,vec3(.36,.22,.15),smoothstep(.0036+px,.0036-px,tl)*smoothstep(-.020,.004,tq.x)*.8);   /* toes */
+    float a=smoothstep(px,-px,d)*mix(1.,mix(smoothstep(.0,.10,-d),1.,max(back,low)),smoothstep(.0,-.035,db));lay(r,c,a);}
   d=skin(q,21,24,190.,n);if(d<px){vec3 c=paint(q,d,n,W,px,0.,1.);float ax=dot(q-uH[42].xy,normalize(uH[47].xy-uH[42].xy));c=mix(c,vec3(.80,.53,.42),smoothstep(.80,.35,length(n-vec2(.12,-.05)))*smoothstep(.02,.12,ax)*smoothstep(.48,.34,ax)*.72);c=mix(c,vec3(.13,.07,.05),tipOf(q,21));lay(r,c,smoothstep(px,-px,d));}
   if(r.a<.004)discard;r.rgb=lit(r.rgb/r.a,vec3(0.,0.,1.),0.,p)*r.a*1.06;float pn=1.-.60*uPk*smoothstep(.17,.07,p.y);r.rgb*=pn;if(uMir>.5){float k_=max(0.,1.-deep/(.26*uAt.z));r*=.46*k_*k_*k_;}o=r;}`;
   /* the bank: black lacquer with gold dusted into it while it was wet, thick along the top and thinning out below */
@@ -1043,7 +1045,7 @@ void main(){vec2 p=gl_FragCoord.xy/uRes.y;float d=uEdge.y>.5?uEdge.x-p.y:p.x-uEd
   const NIGHT = `
 out vec4 o;void main(){vec3 cW=vec3(.075,.030,.026);float a=.955*smoothstep(0.,1.,uDim),b=.95*smoothstep(.10,.62,1.-hush(gl_FragCoord.xy))*step(1.,uCalm.z);o=vec4(cW*.25*a+cW*b*(1.-a),a+b*(1.-a));}`;
   const DAY = paints({ isha: { tint: [1.02, .93, .84] }, fajr: { tint: [.90, .86, .86] }, sunrise: { tint: [1.06, .97, .88] }, dhuhr: { tint: [1.08, 1.05, 1.0] }, asr: { tint: [1.08, .99, .86] }, maghrib: { tint: [1.0, .84, .72] } }), tint = mixer(DAY);
-  let T, LE, GR, RA, LQ, DO, NI, HA, BK, GB, still, stillK = '', mesh, blades, buf = new Float32Array(3600), gbuf = new Float32Array(60000), drops = [], tapSeen = -99, startle = -99, dent = [0, -9], landed = '', dust = [], stood = [0, 0, 0, 0], plan = null, planK = '', plants = null, plantK = '';
+  let T, LE, GR, RA, LQ, DO, NI, HA, BK, GB, still, stillK = '', mesh, blades, buf = new Float32Array(3600), gbuf = new Float32Array(60000), drops = [], tapSeen = -99, startle = -99, dent = [0, -9], pet = -99, pets = 0, shook = -99, look = [0, 0, -99], dip = [0, 0, -99], petK = 0, lookK = 0, seen = [0, 0], landed = '', dust = [], stood = [0, 0, 0, 0], plan = null, planK = '', plants = null, plantK = '';
   const bank = (x, y) => y + .020 * Math.sin(x * 1.9 + .6) + .010 * Math.sin(x * 4.3 + 2) + .0035 * Math.sin(x * 11);
   const splash = (x, y, n, p, t, dir = 0) => { for (let i = 0; i < n; i++) drops.push({ k: Math.random() * 3 | 0, sp: rnd(-3, 3), x: x + rnd(-.03, .03), y: y + rnd(-.02, .02), vx: rnd(-.20, .20) * p + dir, vy: rnd(.10, .50) * p, s: rnd(.006, .017) * (.6 + .4 * p), t }); };
   /* ---------- the hare's minute ----------
@@ -1058,14 +1060,35 @@ out vec4 o;void main(){vec3 cW=vec3(.075,.030,.026);float a=.955*smoothstep(0.,1
   // at speed almost at once, and easing off only as it sits: u is how many bounds have gone by
   const along = (L, t) => { const d = L.t1 - L.t0, r = .24, v = 1 / (d - r), s = Math.max(0, Math.min(d, t - L.t0)); const q = s < r ? s * s / (2 * r) : s > d - r ? d - r - (d - s) * (d - s) / (2 * r) : s - r / 2; return PH + L.j.n * q * v; };
   const win = (t, a, b, e = .7) => ss(a, a + e, t) * (1 - ss(b - e, b, t));
-  function being(S, s, t, z, reach) {   // s: seconds from the turn. What the skeleton does then
+  /* What it does with its day: small things, each with a beginning, a middle and an end, and never the same few in a row.
+     e is the seconds into it, w how much of it there is; what is not in the pose (eyes, paws, feet) goes into own */
+  const ACTS = ['graze', 'listen', 'wash', 'rest', 'gaze', 'shake', 'doze', 'graze', 'stretch', 'rest', 'scratch'];
+  const WASH = { p: [.0, .235], m: .10, c: [.27, .53], h: [.37, .79], a: -.42, e: [2.15, 2.55] }, HARK = { p: [-.02, .232], m: .13, c: [.34, .47], h: [.48, .735], a: .02, e: [1.45, 1.82] };
+  const LONG = { p: [-.03, .35], m: .045, c: [.40, .315], h: [.66, .43], a: .20, e: [2.70, 2.86] }, ITCH = { p: [-.02, .225], m: .15, c: [.33, .37], h: [.47, .53], a: -.40, e: [1.62, 2.30] };
+  function act(name, e, w, len, q, t, own) {
+    const eye = v => { own.lid = Math.max(own.lid || 0, v * w); };
+    if (name === 'graze') { const n = Math.sin(t * 9) * .012; return mixS(q, { ...GRAZE, h: [GRAZE.h[0] + .05 * Math.sin(t * .9), GRAZE.h[1] + n + .02 * Math.sin(t * 1.7)] }, w); }
+    if (name === 'gaze') return mixS(q, { ...GAZE, a: GAZE.a + .05 * Math.sin(e * .8) }, w);
+    if (name === 'listen') { const far = ss(1.6, 1.8, e) * (1 - ss(3.0, 3.25, e)), near = ss(3.3, 3.5, e) * (1 - ss(4.7, 5.0, e)); return mixS(q, { ...HARK, a: HARK.a + .10 * near, e: [HARK.e[0] + .95 * near, HARK.e[1] + .85 * far] }, w); }   /* up go both ears; then one turns to it, and the other */
+    if (name === 'doze') { const down = ss(.8, 4.2, e), nod = ss(4.3, 4.75, e), up = ss(4.78, 4.92, e), sleep = (down + .35 * nod) * (1 - up), br = .012 * Math.sin(e * 1.9); eye(Math.min(1, down * 1.15) * (1 - up)); return mixS(q, mixS({ ...LOAF, h: [LOAF.h[0] + .02 * sleep, LOAF.h[1] - .13 * sleep + br], a: LOAF.a - .26 * sleep, e: [LOAF.e[0] + .30 * sleep, LOAF.e[1] + .18 * sleep] }, HARK, up), w); }   /* it sinks, nods, and catches itself */
+    if (name === 'stretch') { const go = ss(.3, 1.3, e) * (1 - ss(3.7, 4.6, e)), yawn = ss(1.5, 2.1, e) * (1 - ss(3.1, 3.6, e)), st = d => ss(.3 + d, 1.0 + d, e) * (1 - ss(3.8 + d, 4.5 + d, e)) * Math.min(1, w * 2); own.reach = [st(0), st(.18)]; eye(yawn); return mixS(q, { ...LONG, a: LONG.a + .16 * yawn, h: [LONG.h[0] + .02 * yawn, LONG.h[1] + .03 * yawn] }, w * go); }
+    if (name === 'shake') { const on = ss(1.0, 1.2, e) * (1 - ss(1.9, 2.7, e)) * w, o = Math.sin(e * 44), l = Math.sin(e * 44 - 1.3); own.shake = Math.max(own.shake || 0, on); eye(on); return { ...q, h: [q.h[0] + .010 * o * on, q.h[1] - .035 * on], a: q.a - .10 * on + .15 * o * on, c: [q.c[0], q.c[1] + .008 * l * on], e: [q.e[0] + .42 * l * on, q.e[1] - .42 * l * on] }; }
+    if (name === 'scratch') { const on = ss(.7, 1.2, e) * (1 - ss(3.3, 3.9, e)) * w, k = Math.sin(e * 40) * ss(1.2, 1.4, e) * (1 - ss(3.0, 3.3, e)); eye(ss(1.2, 1.5, e) * (1 - ss(3.0, 3.4, e)) * .8); q = mixS(q, { ...ITCH, a: ITCH.a + .035 * k, h: [ITCH.h[0], ITCH.h[1] + .008 * k] }, on); const [x, y] = q.h; own.scratch = f => [f[0] + (x - .10 - f[0]) * on, (y - .06 + .035 * k) * on, 1.1 * on]; return q; }
+    if (name === 'wash') { /* both paws over the nose, four strokes; then an ear is fetched down and drawn through them */
+      const face = ss(.7, 1.0, e) * (1 - ss(3.2, 3.5, e)), ear = ss(3.4, 3.8, e) * (1 - ss(len - 1.5, len - 1.0, e)), u = .5 - .5 * Math.cos((e - .9) * 8.6), v = .5 - .5 * Math.cos((e - 3.7) * 5.2);
+      eye(face * (.35 + .6 * u) + .5 * ear); q = mixS(q, { ...WASH, a: WASH.a - .12 * u * face - .16 * ear, h: [WASH.h[0], WASH.h[1] - .02 * u * face - .05 * ear], e: [2.15 - 1.55 * ear, 2.55] }, w);
+      const ca = Math.cos(q.a), sa = Math.sin(q.a), hd = (x, y) => [q.h[0] + ca * x - sa * y, q.h[1] + sa * x + ca * y], b = hd(-.045, .085), an = q.e[0] + q.a * .7, r = .10 + .20 * v; own.hands = [0, 1].map(f => { const A = hd(.07 + .11 * u + f * .03, .07 - .15 * u), E = [b[0] + Math.cos(an) * (r + f * .05), b[1] + Math.sin(an) * (r + f * .05) - .04]; return [A[0] + (E[0] - A[0]) * ear, A[1] + (E[1] - A[1]) * ear]; }); own.held = ss(.35, .8, e) * (1 - ss(len - 1.1, len - .6, e)) * Math.min(1, w * 1.4); return q; }
+    return q;
+  }
+  function being(S, s, t, z, reach, calm = 0, shook = 9) {   // s: seconds from the turn. What the skeleton does then
     let x = S.home, q, feet = [[FORE, 0, 0], [FORE - .05, 0, 0], [HIND, 0, 0], [HIND + .05, 0, 0]], L = null, run = 0;
     for (const l of S.legs) { if (s >= l.t0) { x = l.x1; L = l; } }
     // what it does when it has nothing to do. Nothing starts or stops at once: each is a share of the whole
     const home = s > S.done || s < S.ready, sit = mixS(SIT, LOAF, .55 + .30 * Math.sin(s * .21)); q = sit;
-    const w_ = [[GRAZE, win(s, S.done + 2.5, S.done + 9.5, 1.1)], [GAZE, win(s, -27, -20.5, 1.3)], [GRAZE, win(s, -18.5, -11.5, 1.1)], [SIT, win(s, -9.5, S.ready + .3, 1)], [GAZE, win(s, S.taps[S.taps.length - 1] + 1.70, S.taps[S.taps.length - 1] + 3.6, .8)], [GRAZE, win(s, S.taps[S.taps.length - 1] + 4.2, S.taps[S.taps.length - 1] + 9.1, .9)]];
-    let eat = 0; for (const [p, k] of w_) if (k > 0) { q = mixS(q, p, k); if (p === GRAZE) eat = Math.max(eat, k); }
-    if (eat > 0) { const n = Math.sin(t * 9) * .012 * eat; q = { ...q, h: [q.h[0] + .05 * Math.sin(t * .9) * eat, q.h[1] + n + .02 * eat * Math.sin(t * 1.7)] }; }
+    let lid = 0, shake = 0; const own = {};
+    for (const [t0, name, len] of S.acts) { const e = s - t0; if (e <= 0 || e >= len) continue; const w = ss(0, .9, e) * (1 - ss(len - .9, len, e)) * (1 - calm); if (w > 0) q = act(name, e, w, len, q, t, own); }
+    if (shook < 2.4) q = act('shake', shook + 1, 1 - ss(1.9, 2.4, shook), 3.4, q, t, own);
+    lid = own.lid || 0; shake = own.shake || 0; if (own.reach) feet = feet.map((f, i) => i > 1 ? f : [f[0] + .25 * own.reach[i], .035 * Math.sin(Math.PI * own.reach[i]), 0]); if (own.scratch) feet[2] = own.scratch(feet[2]);
     // before a bound it gathers itself: lower, further back, ears flat
     for (const l of S.legs) { const g = ss(l.t0 - .34, l.t0 - .06, s) * (1 - ss(l.t0, l.t0 + .20, s)); if (g > 0) q = mixS(q, { p: [-.07, .23], m: .13, c: [.25, .31], h: [.50, .53], a: -.10, e: [2.45, 2.6] }, g * .85); }
     if (L && s < L.t1 + .001) { const u = along(L, s), n = L.j.n; run = ss(0, .20, u - PH) * (1 - ss(-.16, 0, u - PH - n)); const X = L.j.X(u); x = X * z; q = mixS(q, gallop(u), run); const st = L.j.feet.map((F, i) => stepAt(F, u, i > 1)); feet = st.map(([a, b, c], i) => [a - X, b, c]); }
@@ -1079,7 +1102,8 @@ out vec4 o;void main(){vec3 cW=vec3(.075,.030,.026);float a=.955*smoothstep(0.,1
       if (look > 0) { R.a = mixN(R.a, -.56, look); R.h = [R.h[0] + .125 * look, R.h[1] - .015 * look]; R.e = [R.e[0] + .62 * look, R.e[1] + .56 * look]; }
       stand = k; q = mixS(mixS(q, LOAF, crouch * .6), R, k); { const d = e - go - .34; if (d > 0) { const c = Math.exp(-d * 6) * Math.sin(d * 13) * .06; q = { ...q, p: [q.p[0], q.p[1] - c], c: [q.c[0], q.c[1] - c] }; } }
       const pk = ss(-.42, -.24, e) * (1 - ss(go, go + .34, e)), hang = [q.c[0] + .20, q.c[1] - .20]; paw = [0, 1].map(f => { const shake = look * ss(1.22, 1.26, e) * (1 - ss(1.44, 1.52, e)) * Math.sin(e * 46), arc = .10 * Math.sin(Math.PI * hit) * (e > 0 ? 1 : .2), p = f ? [hang[0] - .03, hang[1] - .03 + .02 * hit] : [hang[0] + .07 * look + .018 * shake + (to[0] - hang[0]) * hit + arc, hang[1] + .06 * look + .030 * shake + (to[1] - hang[1]) * hit], g = [feet[f][0] - .015, .032]; return [g[0] + (p[0] - g[0]) * pk, g[1] + (p[1] - g[1]) * pk]; }); if (pk <= .001) paw = null; stretch = hit; up = Math.min(.06, .018 + more * .25) * hit; if (up > 0) feet = feet.map((f, i) => i > 1 ? [f[0], up, 0] : f); }
-    return { x, q, feet, paw, run, home, up, stretch, ink, stand, blink };
+    if (!paw && own.held > 0 && run < .01) paw = own.hands.map((p, f) => { const g = [feet[f][0] - .015, .032]; return [g[0] + (p[0] - g[0]) * own.held, g[1] + (p[1] - g[1]) * own.held]; });
+    return { x, q, feet, paw, run, home, up, stretch, ink, stand, blink, lid, shake };
   }
   return {
     font: '400 $px "Zen Antique"', gap: .13, colonGap: .40, morphTime: .01, stagger: 0, sharp: 2,
@@ -1088,6 +1112,7 @@ out vec4 o;void main(){vec3 cW=vec3(.075,.030,.026);float a=.955*smoothstep(0.,1
     async init(k) { LE = k.quad(LEAFS); GR = k.quad(GROUND); RA = k.program(RAISEDV, RAISED, ['a', 'b', 'r']); LQ = k.quad(LACQUER); DO = k.quad(DOOR); NI = k.quad(NIGHT); HA = k.quad(HARE); BK = k.quad(BANK); GB = k.program(BLADEV, BLADE, ['a', 'b']); still = k.target(1); if (!LE || !GR || !RA || !LQ || !DO || !NI || !HA || !BK || !GB) throw new Error('urushi'); mesh = k.mesh([['a', 2], ['b', 2], ['r', 2]], buf, true); blades = k.mesh([['a', 2], ['b', 3]], gbuf, true); const N = ['sea', 'wave', 'drop']; T = await pictures(k, 'urushi', [...N, ...N.map(n => n + 'N')]); for (const n of ['sea', 'seaN']) repeatX(k.gl, T[n]); },
     paint: () => { const o = {}; for (const [n, f] of [['sea', sea], ['wave', breaker], ['drop', drops_]]) { const t = f(); o[n] = t.col; o[n + 'N'] = t.relief(n === 'drop' ? 11 : 7); } return o; },
     enter() { tint.reset(); drops = []; stillK = ''; planK = ''; startle = -99; },
+    holds(x, y) { if (!this.stands) return false; const [z, b] = this.stands, X = (x - this.me.x) / z, Y = (y - b) / z; return X > -.42 && X < .85 && Y > -.10 && Y < 1.2; },   // is this place on the hare
     frame(k, f) {
       const g = k.gl, h = f.H, t = f.t, dt = Math.min(.05, f.dt), pk = k.smooth(0, 1, f.pk), F = [f.box[0] / h, f.box[1] / h, f.box[2] / h], C = tint.at(k, f), A = f.W / h, tall = A < 1, slot = i => F[0] + k.xs[i] * F[2], foot = F[1] - .5 * F[2], BY = tall ? .135 : .150;
       const lamp = [A * (.46 + .20 * Math.sin(t * .09)), 1.0 + .08 * Math.sin(t * .13 + 1), .70], K = { uLamp: lamp, tint: C.tint, uBankY: BY }, moon = tall ? [A * .76, k.mix(.875, .935, pk), k.mix(.075, .040, pk), 1] : [A - .285, .40, .185, 1], B = x => bank(x, BY);
@@ -1110,14 +1135,16 @@ out vec4 o;void main(){vec3 cW=vec3(.075,.030,.026);float a=.955*smoothstep(0.,1
 
       /* ---------- where the hare is in its minute ---------- */
       const left = nowIn(), before = left < 38, s = before ? -left : 60 - left, z = (tall ? .140 : .272) * k.mix(1, .80, pk), a = hhmm(before ? 0 : -60000), b = hhmm(before ? 60000 : 0), due = [0, 1, 2, 3].filter(i => a[i] !== b[i]), home = tall ? .07 : k.mix(.165, .10, pk), pK = a + b + [home, z, F[0], F[2], A].map(v => v.toFixed(3)).join();
-      if (pK !== planK) { planK = pK; plan = schedule(home, due.slice(0, 1).map(i => Math.max(home + .06, slot(i) - .62 * z)), A + .40, z); }
-      const reach = x => (foot + .004 - B(x)) / z, me = being(plan, s, t, z, reach), was = being(plan, s - .07, t - .07, z, reach), vy = (me.q.h[1] - was.q.h[1]) / .07, vx = (me.x - was.x) / z / .07;
+      if (pK !== planK) { planK = pK; plan = schedule(home, due.slice(0, 1).map(i => Math.max(home + .06, slot(i) - .62 * z)), A + .40, z);
+        const m = Math.floor(Date.now() / 60000), pick = i => ACTS[((m * 4 + i) * 4) % ACTS.length], from = plan.done + 1, tap_ = plan.taps[0]; plan.acts = before ? [[-37, pick(1), 6.8], [-28.5, pick(2), 6.8], [-20, pick(3), 6.8]] : [[tap_ + 1.70, 'gaze', 2.3], [tap_ + 4.1, ['graze', 'listen', 'graze', 'shake'][m % 4], 5.2], ...(from < 17 ? [[from, pick(0), Math.min(6.8, 21.8 - from)]] : [])]; }
+      if (this.me) this.stands = tall && pk > .5 ? null : [z, B(this.me.x)]; const petted = petK += ((t - pet < 1.6 ? 1 : 0) - petK) * Math.min(1, dt * 7), looks = lookK += ((t - look[2] < 2.2 && t - look[2] > .08 ? 1 : 0) - lookK) * Math.min(1, dt * 8), calm = Math.max(petted, looks); { const g_ = lookK < .03 ? 1 : Math.min(1, dt * 9); seen[0] += (look[0] - seen[0]) * g_; seen[1] += (look[1] - seen[1]) * g_; }
+      const reach = x => (foot + .004 - B(x)) / z, me = this.me = being(plan, s, t, z, reach, calm, t - shook), was = being(plan, s - .07, t - .07, z, reach, calm, t - .07 - shook), vy = (me.q.h[1] - was.q.h[1]) / .07, vx = (me.x - was.x) / z / .07;
       const gust = (x, t) => { const v = Math.sin(t * .47 - x * 1.7) + .6 * Math.sin(t * .29 - x * .9 + 2); return .22 + .55 * Math.max(0, v) + .10 * Math.sin(t * 2.3 - x * 6) * Math.max(0, v); }, wind = gust(me.x, t);
       const hits = [0, 1, 2, 3].map(i => { const n = due.indexOf(i); return before || n < 0 || f.turn < 0 || f.turn > 30 ? 9 : s - plan.taps[0] - (n ? .10 + .24 * n : 0); });
 
       let pull = [0, 0, 0, 0]; if (me.paw) for (const at of plan.taps) { const e = s - at; if (e > -.03 && e < .78) { const gone = k.smooth(.32, .60, e); pull = [(me.x + me.paw[0][0] * z - F[0]) / F[2], (B(me.x) + (me.paw[0][1] + .02) * z - F[1]) / F[2], .052 * k.smooth(-.03, .10, e) * (1 - .74 * gone) * (e < .77 ? 1 : 0), gone]; if (e > .60) { const u = k.smooth(.58, .77, e); pull[0] = k.mix(pull[0], pull[0] + .05, u); pull[1] = k.mix(Math.max(pull[1], -.80), -.50, u); pull[2] *= 1 + .9 * u; } } }
       const e_ = before ? -1 : s - plan.taps[0], end = due.length > 1 ? .10 + .24 * (due.length - 1) : 0, x0 = k.xs[due[0]] || 0, xn = k.xs[due[due.length - 1]] || 0, run = end && e_ > .06 && e_ < end + .75 ? [x0 + (xn - x0) * k.smooth(end + .15, end + .72, e_), x0 + (xn - x0) * k.clamp((e_ - .06) / end, 0, 1), .036 * k.smooth(.06, .16, e_) * (1 - .7 * k.smooth(end, end + .7, e_)), 1] : [0, 0, 0, 0];
-      k.use(LQ, { ...K, uXs: k.xs, uHit: hits, uPull: pull, uRun: run }); k.fillIn(0, f.box[1] - f.box[2] * .98, f.W, f.box[2] * 1.73);
+      const e_d = t - dip[2]; k.use(LQ, { ...K, uXs: k.xs, uHit: hits, uPull: pull, uRun: run, uDip: [dip[0], dip[1], e_d < 2.6 ? .150 * k.smooth(0, .10, e_d) * Math.exp(-1.9 * Math.max(0, e_d - .10)) * (1 + .30 * Math.sin(e_d * 15)) * k.smooth(2.6, 1.6, e_d) : 0] }); k.fillIn(0, f.box[1] - f.box[2] * .98, f.W, f.box[2] * 1.73);
 
       /* ---------- the bank and what grows on it ---------- */
       const gk = A.toFixed(2) + (pk > .5); if (gk !== plantK) { plantK = gk; plants = []; seed(33); const put = (x, n, len, sp, plume, front) => { for (let i = 0; i < n; i++) plants.push({ x: x + ra(-sp, sp), l: len * ra(.6, 1.15), a: ra(-.30, .42) + (plume ? .06 : 0), w: ra(.0026, .0044), c: ra(.10, .34), s: R(), p: plume && i < plume, f: front, r: ra(0, 6) }); };
@@ -1129,6 +1156,7 @@ out vec4 o;void main(){vec3 cW=vec3(.075,.030,.026);float a=.955*smoothstep(0.,1
         blades.set(gbuf.subarray(0, n), n / 5); k.use(GB, K); blades.draw(g.TRIANGLES); };
       /* every foot that is put down or thrown off lifts a few grains of the gold it stands in */
       me.feet.forEach((q, i) => { const on = q[1] > .012 ? 0 : 1; if (on !== stood[i]) { stood[i] = on; if (me.run > .05) for (let n = i > 1 ? 5 : 3; n--;) { const x = me.x + q[0] * z + rnd(-.012, .012); dust.push({ x, y: B(x) + .002, vx: rnd(-.07, .05) - (on ? 0 : .06) * Math.sign(vx || 1), vy: rnd(.10, .34) * (on ? .7 : 1), r: rnd(.0009, .0021), sp: rnd(4, 14), t }); } } });
+      if (me.shake > .25 && Math.random() < dt * 48) { const u = rnd(-.20, .60), x = me.x + u * z; dust.push({ x, y: B(x) + (u > .38 ? .80 : .50) * z, vx: rnd(-.10, .10), vy: rnd(.02, .20), r: rnd(.0009, .0020), sp: rnd(4, 14), t }); }
       for (const q of dust) { q.vy -= 1.1 * dt; q.x += q.vx * dt; q.y += q.vy * dt; } dust = dust.filter(q => t - q.t < 1.5 && q.y > B(q.x) - .004);
       grass(0);
       const lift = me.up + (me.run > .3 ? .25 : 0); k.use(BK, { ...K, uStand: [me.x + .16 * z, .60 * z, 1 - .5 * me.run, 0] }); k.fillIn(0, 0, f.W, (BY + .05) * h);
@@ -1137,13 +1165,20 @@ out vec4 o;void main(){vec3 cW=vec3(.075,.030,.026);float a=.955*smoothstep(0.,1
       if (me.x < A + .3 && me.x > -.31) {
         const q = me.q, up = k.clamp(vy * .055, -.5, .5), jump = t - startle < 1.6 ? Math.exp(-(t - startle) * 3) * Math.sin((t - startle) * 12) : 0, still_ = 1 - me.run, turn = s => Math.max(0, Math.sin(t * .43 + s) - .45) / .55;
         q.e = [q.e[0] + (.20 * turn(0) - .04 * wind) * still_ - .3 * jump, q.e[1] + (.34 * turn(2.4) - .03 * wind) * still_ - .3 * jump]; q.a += .010 * Math.sin(t * 17) * Math.max(0, Math.sin(t * .9)) * still_; q.h = [q.h[0], q.h[1] + (.010 * Math.sin(t * 2.1 + .5) + .05 * jump) * still_];
+        const free = still_ * (1 - me.stand); let kind = 0;
+        if (looks * free > 0) { const dx = seen[0] - me.x - q.h[0] * z, dy = seen[1] - B(me.x) - q.h[1] * z, an = Math.atan2(dy, Math.abs(dx) + .02), w = looks * free, behind = k.smooth(.03, -.05, dx); q.a = mixN(q.a, mixN(k.clamp(an * .75, -.62, .60), .26, behind), w); q.h = [q.h[0] - .05 * behind * w, q.h[1] + .07 * k.clamp(an, 0, 1.2) * w]; q.e = [mixN(q.e[0], 1.62 + 1.13 * behind, w), mixN(q.e[1], 1.95 + .25 * behind, w)]; }   /* what is behind it, it follows with an ear */
+        if (petted * free > 0) { const w = petted * free, b_ = Math.sin((t - pet) * 5) * .5 + .5; q.a = mixN(q.a, .10 + .05 * b_, w); q.h = [q.h[0] - .02 * w, q.h[1] - (.035 - .030 * b_) * w]; q.c = [q.c[0], q.c[1] - .02 * w]; q.e = [mixN(q.e[0], 2.74 + .05 * b_, w), mixN(q.e[1], 2.90, w)]; kind = w * .96; }   /* under a finger it shuts its eyes and leans up into it */
         const body = flesh(q, { feet: me.feet, paw: me.paw, stretch: me.stretch, ground: x => (B(me.x + x * z) - B(me.x)) / z, breath: Math.sin(t * 2.1) * still_ + .3 * Math.sin(t * 7.3) * me.run, earBend: [up + .16 * wind + .10 * me.run * Math.sin(t * 9), up * 1.15 + .13 * wind], stand: me.stand, tail: .015 * Math.sin(t * 1.1) + .05 * me.run, tip: 0 }), U = new Float32Array(192); U.n = 4; body.cones.slice(0, 24).forEach((c, i) => { U.set([c[0], c[1], c[2], 0, c[3], c[4], c[5], 0], i * 8); });
-        const bl = t % 5.3 > 5.14 || t % 8.9 > 8.76 ? 1 : 0, y0 = B(me.x), x0 = (me.x - .95 * z) * h, y1 = (y0 - .1 * z) * h; k.use(HA, { ...K, uH: { n: 4, v: U }, uAt: [me.x, y0, z, 0], uEye: body.eye, uNose: body.nose, uDir: body.dir, uLid: Math.max(bl, me.blink, me.run * .15), uInk: me.ink, uMir: 1 }); k.fillIn(x0, (y0 - .44 * z) * h, 2.4 * z * h, .46 * z * h);
+        const bl = t % 5.3 > 5.14 || t % 8.9 > 8.76 ? 1 : 0, y0 = B(me.x), x0 = (me.x - .95 * z) * h, y1 = (y0 - .1 * z) * h; k.use(HA, { ...K, uH: { n: 4, v: U }, uAt: [me.x, y0, z, 0], uEye: body.eye, uNose: body.nose, uDir: body.dir, uLid: Math.max(bl, me.blink, me.run * .15, me.lid, kind), uInk: me.ink, uMir: 1 }); k.fillIn(x0, (y0 - .44 * z) * h, 2.4 * z * h, .46 * z * h);
         k.use(HA, { uMir: 0 }); k.fillIn(x0, y1, 2.4 * z * h, 2.6 * z * h);
       }
       grass(1);
       if (pk > .002) { k.use(DO, { ...K, uEdge: tall ? [(f.panel[1] + f.panel[3]) / h + .05 - (1 - pk) * .9, 1] : [(f.panel[0] - f.panel[2]) / h - .07 + (1 - pk) * .9, 0] }); k.fill(); }
-      if (f.tap[3] && f.tap[2] !== tapSeen && t - f.tap[2] < .3) { tapSeen = f.tap[2]; const x = f.tap[0] / h, y = f.tap[1] / h; startle = t; if (y < .30 && y > .16) { dent = [x, t]; splash(x, y, 7, .8, t); } }
+      if (f.tap[3] && f.tap[2] !== tapSeen && t - f.tap[2] < .3) { tapSeen = f.tap[2]; const x = f.tap[0] / h, y = f.tap[1] / h, hx = (x - me.x) / z, hy = (y - B(me.x)) / z, on = this.holds(x, y) && me.run < .05 && me.stand < .05, near = plants.filter(p => Math.abs(p.x - x) < .055 && y < B(x) + p.l * 1.15 && y > B(x) - .03);
+        if (on) { pets = t - pet < 1.8 ? pets + 1 : 1; if (pets === 3) { pets = 0; pet = -99; shook = t; } else pet = t; }                       /* the third time running is once too many: it shakes itself */
+        else if (near.length) { for (const p of near) p.v = (p.v || 0) + (p.x < x ? -1 : 1) * rnd(4, 7); look = [x, y, t]; }
+        else if (y < .30 && y > .16) { startle = t; dent = [x, t]; splash(x, y, 7, .8, t); }
+        else { look = [x, y, t]; dip = [(x - F[0]) / F[2], (y - F[1]) / F[2], t]; } }
       } k.use(NI); k.fill(); k.blend(null);
     },
   };

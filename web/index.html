@@ -2117,7 +2117,7 @@ if (native?.screenOff) {
     const now = Date.now();
     if (now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
       lastTap.t = 0;
-      if (!fauna.tap(e.clientX, e.clientY)) screenOff();
+      if (!fauna.tap(e.clientX, e.clientY) && !('myth' in root.dataset && myth?.holds(e.clientX, e.clientY))) screenOff();   // stroking the hare is not asking for the dark
     } else lastTap = { t: now, x: e.clientX, y: e.clientY };
   });
 } else { $('#screenOffBtn').hidden = true; $('#powerBtn').hidden = true; }
