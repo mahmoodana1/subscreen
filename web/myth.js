@@ -274,7 +274,7 @@ return {
 Myth.themes = {};
 
 /* ================= Nimbus: cloud =================
-   A hill gets up and walks. It wades through a sea of clouds with the moon caught in its antlers, and somebody in a red
+   A hill gets up and swims. It winds through a sea of clouds like a ribbon, with the moon caught in its antlers, and somebody in a red
    cloak rides on its back, smoking a long pipe. The time is what they smoke: each figure is a cloud, and at the turn of
    the minute the old one frays and blows off and the next is puffed into its place. Touch the sky for a puff of your own.
 
@@ -282,17 +282,20 @@ Myth.themes = {};
    blue say which of a picture's paints goes where. So the same drawing can be mixed again for dawn, noon, dusk and night. */
 Myth.themes.nimbus = (() => {
   const VS = `#version 300 es
-precision highp float;in vec2 a;out vec2 v;uniform vec2 uRes;uniform vec4 uAt;uniform vec3 uTurnBy;
-void main(){v=a;vec2 q=(a-uTurnBy.xy)*uAt.zw;float c=cos(uTurnBy.z),s=sin(uTurnBy.z);q=vec2(c*q.x-s*q.y,s*q.x+c*q.y)+uTurnBy.xy*uAt.zw+uAt.xy;gl_Position=vec4(q/uRes*2.-1.,0.,1.);}`;
+precision highp float;in vec2 a;in vec3 b;out vec2 v;uniform vec2 uRes;uniform vec4 uAt;uniform vec3 uTurnBy,uSp[44],uLimb;uniform float uKind;
+/* how the spine lies now, against how it was drawn: moved by xy, turned by z */
+vec3 spine(float s){float f=clamp(s,0.,1.)*43.;int i=int(min(floor(f),42.));float t=f-float(i);vec3 p=uSp[max(i-1,0)],q=uSp[i],r=uSp[i+1],w=uSp[min(i+2,43)];return .5*(2.*q+(r-p)*t+(2.*p-5.*q+4.*r-w)*t*t+(3.*q-p-3.*r+w)*t*t*t);}
+void main(){v=a;vec2 q;
+  if(uKind>1.5){float d=1.-a.y,h=d/8.,k=0.;vec2 c=vec2(0.);for(int i=0;i<8;i++){k=(float(i)+.5)*h;k=uLimb.x+uLimb.y*k+uLimb.z*k*k;c+=h*vec2(sin(k),-cos(k));}k=uLimb.x+uLimb.y*d+uLimb.z*d*d;q=uAt.xy+vec2(.5*uAt.z,uAt.w)+c*uAt.w+(a.x-.5)*uAt.z*vec2(cos(k),sin(k));}      /* a leg bends all along its length */
+  else if(uKind>.5){vec3 m=spine(b.x);float c=cos(m.z),s=sin(m.z);vec2 e=vec2(a.x*2400.,(1.-a.y)*1100.)+m.xy+vec2((c-1.)*b.y-s*b.z,s*b.y+(c-1.)*b.z);q=uAt.xy+vec2(e.x/2400.,1.-e.y/1100.)*uAt.zw;}
+  else{q=(a-uTurnBy.xy)*uAt.zw;float c=cos(uTurnBy.z),s=sin(uTurnBy.z);q=vec2(c*q.x-s*q.y,s*q.x+c*q.y)+uTurnBy.xy*uAt.zw+uAt.xy;}
+  gl_Position=vec4(q/uRes*2.-1.,0.,1.);}`;
   const FS = `
-in vec2 v;out vec4 o;uniform sampler2D uP;uniform vec4 uAt,uCut,uHaze,uEye;uniform vec3 c0,c1,c2,c3,c4;uniform float uBend,uGone,uSway;uniform vec2 uLook;uniform vec4 uFeel;uniform vec2 uDip;uniform float uOnly,uNod;uniform vec3 uLeg;                                             /* uFeel: the shake of the last footfall, the rider's breath, the ember, the swing of the charms */
+in vec2 v;out vec4 o;uniform sampler2D uP;uniform vec4 uAt,uCut,uHaze,uEye;uniform vec3 c0,c1,c2,c3,c4;uniform float uBend,uGone,uSway;uniform vec2 uLook;uniform vec4 uFeel;uniform float uOnly,uNod,uFoot;                                             /* uFeel: how the ride tugs at what stands on the back, the rider's breath, the ember, the swing of the charms */
 void main(){
   vec2 q=v;float beat=floor(uT*5.);
-  if(uBend!=0.){float n=smoothstep(.30,.95,q.y)*smoothstep(.24,.12,q.x);q.x-=uBend*n;q.y+=uBend*.35*n;}          /* the neck gives, the hill does not */
-  /* a leg is fast at the hip: the swing and the lift grow towards the foot */
-  if(uLeg.z>0.){float d=1.-q.y;q.x=q.x*2.-.5-uLeg.x*d*d;q.y=1.-d*(1.+uLeg.y*d);}
   float ember=0.;
-  if(uBend!=0.){vec2 u=vec2(q.x*2400.,(1.-q.y)*1100.);float dx=(u.x-uDip.x)/230.;u.y-=uDip.y*exp(-dx*dx)*smoothstep(400.,560.,u.x)*smoothstep(980.,700.,u.y);                                                        /* in the drawing's own units, y down */
+  if(uBend!=0.){vec2 u=vec2(q.x*2400.,(1.-q.y)*1100.);                                                      /* in the drawing's own units, y down */
     float in_=smoothstep(1800.,1880.,u.x)*smoothstep(2090.,2060.,u.x)*smoothstep(566.,540.,u.y)*smoothstep(370.,384.,u.y);
     float nd=uNod*smoothstep(552.,512.,u.y)*smoothstep(1774.,1790.,u.x)*smoothstep(2110.,2090.,u.x)*smoothstep(340.,360.,u.y);vec2 u0=u,pv=u-vec2(1968.,540.);u=vec2(1968.,540.)+vec2(cos(nd)*pv.x+sin(nd)*pv.y,cos(nd)*pv.y-sin(nd)*pv.x);if(nd!=0.&&u0.x<1868.&&u.y>518.)u=u0.y<516.?vec2(1760.,400.):u0;   /* head, hand and pipe go together, from the hips */
     u.y+=in_*(556.-u.y)*(.13*uFeel.y);u.x+=in_*(556.-u.y)*(-.05*uFeel.y+.012*uFeel.x);                          /* the chest fills, the shoulders go back; the seat stays where it is */
@@ -305,10 +308,11 @@ void main(){
   q+=vec2(sin(px.y*97.+beat*7.1+2.*sin(px.x*61.+beat)),sin(px.x*89.+beat*3.7+2.*sin(px.y*71.+beat)))*.0010*uRes.y/uAt.zw;                          /* redrawn five times a second, as a hand would */
   if(uSway!=0.)q.x+=uSway*(noise(vec2(px.y*9.,uT*.25))-.5);
   if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)discard;
-  vec4 t=textureGrad(uP,vec2(uCut.x+q.x*uCut.z,uCut.y+(1.-q.y)*uCut.w),dFdx(v)*uCut.zw*(1.+uLeg.z),dFdy(v)*uCut.zw*(1.+uLeg.z));if(t.a<.004)discard;
+  vec4 t=textureGrad(uP,vec2(uCut.x+q.x*uCut.z,uCut.y+(1.-q.y)*uCut.w),dFdx(v)*uCut.zw,dFdy(v)*uCut.zw);if(t.a<.004)discard;
   vec3 m=t.rgb/t.a,c=c0;c=mix(c,c1,smoothstep(.2,.8,m.r));c=mix(c,c2,smoothstep(.2,.8,m.g));c=mix(c,c4,smoothstep(.2,.8,min(m.r,m.g)));c=mix(c,c3,smoothstep(.15,.85,m.b));
   if(uEye.w>0.){vec2 e=(q-uEye.xy)*uAt.zw/uAt.w/uEye.z;float d=length((e-uLook)*vec2(1.,1./max(uEye.w,.08)));if(uEye.w>.5)c=mix(c,c2,smoothstep(.40,.30,d));else{float l=length(e*vec2(.95,1.));c=mix(c,c2,smoothstep(1.02,.94,l));c=mix(c,c3,smoothstep(.13,.07,abs(e.y+.22-.28*e.x*e.x))*smoothstep(1.,.9,abs(e.x)));}}
-  float a=t.a;if(uGone>0.)a*=smoothstep(uGone*1.25-.12,uGone*1.25+.02,noise(q*9.+uAt.xy*.01)*.7+noise(q*31.)*.3);
+  float a=t.a;if(uFoot>0.){float x=(q.x-.43)/.33,e=.985-.13*x*x*x*x-(1.-q.y)+.006*(noise(q*22.)-.5);a*=smoothstep(-.004,.004,e);c=mix(c,c3,smoothstep(.030,.022,e));c=mix(c,c3,smoothstep(.022,.012,min(abs(x+.42),abs(x-.12)))*step(e,.095));}      /* a round foot with three toes */
+  if(uGone>0.)a*=smoothstep(uGone*1.25-.12,uGone*1.25+.02,noise(q*9.+uAt.xy*.01)*.7+noise(q*31.)*.3);
   c=mix(c,vec3(1.,.55,.16),step(.45,ember+.3*(noise(px*90.+uT*2.)-.5))*step(.01,ember));
   o=vec4(mix(c,uHaze.rgb,uHaze.a)*a,a);}`;
   const SKY = `
@@ -678,17 +682,50 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
   set('maghrib', { ...rehex('isha'), s0: '#4a2f9e', s1: '#a8438f', s2: '#f47c55', sF: '#3e2690', cl: '#ffd596', cs: '#d8607c', fl: '#fcb07c', fs: '#c9578a', nl: '#ffc487', ns: '#9a4596', hide: '#7d4f9e', moss: '#e0b04c', red: '#f0503c', ds: '#ffc39c', moon: '#ffd08a', crat: '#f0a562', st: '#777777', ink: '#260a6e', bank: '#2c1577', bk2: '#4a2796' });
   function rehex(k) { return Object.fromEntries(Object.entries(DAY[k]).map(([n, v]) => [n, '#' + v.map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('')])); }
 
+  /* ---------- the spine ----------
+     The hill is drawn once, lying still, and swims by bending along a line from its brow to its tail. A wave starts behind the
+     head and runs back, growing as it goes: every part does what the part before it did a moment ago. The line keeps its
+     length, so nothing stretches; the head stays nearly level, and what stands on the back leans with the ground under it. */
+  const NS = 44, BONE = curve([[150, 320], [212, 345], [292, 480], [398, 640], [560, 730], [880, 742], [1300, 748], [1700, 705], [2000, 728], [2240, 760], [2372, 778]], false, 24), ALONG = [0];
+  for (let i = 1; i < BONE.length; i++) ALONG.push(ALONG[i - 1] + Math.hypot(BONE[i][0] - BONE[i - 1][0], BONE[i][1] - BONE[i - 1][1]));
+  const LONG = ALONG[ALONG.length - 1], onBone = s => { let i = 1; while (i < ALONG.length - 1 && ALONG[i] < s) i++; const f = Math.max(0, Math.min(1, (s - ALONG[i - 1]) / (ALONG[i] - ALONG[i - 1]))), a = BONE[i - 1], b = BONE[i]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+  const st = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+  // which part of the spine a point of the drawing hangs on
+  const hang = (x, y) => { let near = 1e9; for (const p of BONE) near = Math.min(near, (p[0] - x) ** 2 + (p[1] - y) ** 2); let n = 0, w = 0; BONE.forEach((p, i) => { const e = Math.exp((near - (p[0] - x) ** 2 - (p[1] - y) ** 2) / 9000); n += e * ALONG[i]; w += e; }); return n / w; };
+  const bone = (x, y) => {
+    let s = hang(x, y);
+    for (const [a, b, c] of [[690, 910, 760], [1560, 1690, 1622], [1770, 2120, 1950]]) { const w = st(a - 40, a, x) * st(b + 40, b, x) * st(ridge(x) + 8, ridge(x) - 40, y); if (w) s += (hang(c, ridge(c)) - s) * w; }   // tree, stones and rider stand; they do not bend
+    const q = (s - 150) / 40; return 150 + 40 * (q > 20 ? q : Math.log(1 + Math.exp(q)));   // the skull and its horns are one piece
+  };
+  const REST = Array.from({ length: NS }, (_, i) => { const s = i / (NS - 1) * LONG, a = onBone(s - 8), b = onBone(s + 8); return Math.atan2(b[1] - a[1], b[0] - a[0]); });
+  const WAVE = 1380, BEAT = TAU / 6.4, phase = t => BEAT * t + .32 * Math.sin(BEAT * .29 * t);
+  const lean = (s, t, turn) => { const P = phase(t), A = .06 + .135 * st(120, 620, s) + .11 * st(700, 2500, s), z = (s - 520 * turn + 700) / 230;
+    return A * ((.92 + .14 * Math.sin(t * .11)) * Math.sin(P - s / WAVE * TAU) + .22 * Math.sin(.61 * P - s / WAVE * 3.3 + 1)) + (turn >= 0 && turn < 8 ? .17 * z * Math.exp(-z * z / 2) : 0); };   // and as the minute turns, one glad ripple
+  const SP = { n: 3, v: new Float32Array(NS * 3) };
+  function flex(t, turn) {
+    const v = SP.v, ds = LONG / (NS - 1); let x = 0, y = 0, mx = 0, my = 0, px = 0, py = 0;
+    for (let i = 0; i < NS; i++) { const a = lean(i * ds, t, turn), dx = Math.cos(REST[i] + a) - Math.cos(REST[i]), dy = Math.sin(REST[i] + a) - Math.sin(REST[i]);
+      if (i) { x += (dx + px) / 2 * ds; y += (dy + py) / 2 * ds; } px = dx; py = dy; v[i * 3] = x; v[i * 3 + 1] = y; v[i * 3 + 2] = a; mx += x / NS; my += y / NS; }
+    const ox = v[9] * .75 + mx * .25, oy = my - 14; for (let i = 0; i < NS; i++) { v[i * 3] -= ox; v[i * 3 + 1] -= oy; }
+  }
+  // where a point of the drawing is now, and how far it is turned
+  const known = {}, ride = (x, y, key) => { const K = key && known[key] || (() => { const s = bone(x, y), c = onBone(s); return [s / LONG * (NS - 1), c[0], c[1]]; })(); if (key) known[key] = K;
+    const i = Math.min(NS - 2, Math.floor(K[0])), f = K[0] - i, v = SP.v, m = [0, 1, 2].map(j => v[i * 3 + j] + (v[i * 3 + 3 + j] - v[i * 3 + j]) * f), c = Math.cos(m[2]) , n = Math.sin(m[2]), dx = x - K[1], dy = y - K[2];
+    return [K[1] + m[0] + c * dx - n * dy, K[2] + m[1] + n * dx + c * dy, m[2]]; };
+  function grid(nx, ny, f) { const o = [], put = (i, j) => o.push(...f(i / nx, j / ny)); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { put(i, j); put(i + 1, j); put(i, j + 1); put(i, j + 1); put(i + 1, j); put(i + 1, j + 1); } return new Float32Array(o); }
+
   const SKIN = [.95, .70, .56], ONE = [0, 0, 1, 1], MID = [.5, .5], NIL = [0, 0];
   // which figures are on the move: the page tells us only how far along each is
   const moved = [0, 0, 0, 0]; let movedAt = -1; const clockChanged = (f, i, since) => { if (since < movedAt || since < .1) moved.fill(0); movedAt = since; if (f.morph[i] < 1) moved[i] = 1; return moved[i]; };
-  let P, sky, fig, breath, veil, flat, quad, tC, tH, tL, tM, tB, C = null, puffs = [], idleAt = 6, stepAt = 0, lastPk = 0, seen = -99, tapSeen = -99, walk = 0, look = [0, 0];
+  let P, sky, fig, breath, veil, flat, quad, hide, limb, charm = [0, 0], headWas = null, hips = [0, 0], tC, tH, tL, tM, tB, C = null, puffs = [], idleAt = 6, stepAt = 0, lastPk = 0, seen = -99, tapSeen = -99, walk = 0, look = [0, 0];
   return {
     font: '400 $px "Macondo"', gap: -.06, colonGap: .30, morphTime: 5.6, stagger: .55, glyph,
     digits(k, d, s) { write(s, k.xs); },
     colon(x, cx, cy, h) { x.fillStyle = '#fff'; for (const [dy, r, a] of [[-.15, .066, .4], [.17, .074, -.3]]) { x.beginPath(); x.ellipse(cx + dy * 8, cy + dy * h, r * h * 1.12, r * h * .92, a, 0, TAU); x.fill(); } },
     async init(k) {
-      const g = k.gl; P = k.program(VS, FS); sky = k.quad(SKY); fig = k.quad('\n#define WRITE\n' + FIG) || k.quad(FIG); breath = k.quad(BREATH); veil = k.quad(VEIL); flat = k.quad(FLAT); if (!P || !sky || !fig || !breath || !veil || !flat) throw new Error('nimbus');
+      const g = k.gl; P = k.program(VS, FS, ['a', 'b']); sky = k.quad(SKY); fig = k.quad('\n#define WRITE\n' + FIG) || k.quad(FIG); breath = k.quad(BREATH); veil = k.quad(VEIL); flat = k.quad(FLAT); if (!P || !sky || !fig || !breath || !veil || !flat) throw new Error('nimbus');
       quad = k.mesh([['a', 2]], new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]));
+      { const memo = new Map(); hide = k.mesh([['a', 2], ['b', 3]], grid(84, 34, (u, w) => { const key = u + ' ' + w; if (!memo.has(key)) { const x = u * BW, y = (1 - w) * BH, s = bone(x, y), c = onBone(s); memo.set(key, [u, w, s / LONG, x - c[0], y - c[1]]); } return memo.get(key); })); limb = k.mesh([['a', 2]], grid(1, 18, (u, w) => [u, w])); }
       const load = c => { const t = k.tex(0, 0, { mip: true }); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.generateMipmap(g.TEXTURE_2D); return t; };
       // the pictures were painted beforehand (see paint below): on an old phone the painting alone took far too long
       const pic = async n => { const i = new Image(); i.src = 'nimbus/' + n + '.webp'; await i.decode(); return i; };
@@ -696,7 +733,7 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
     },
     // run by hand after changing a drawing; its canvases are saved as web/nimbus/*.webp
     paint() { const all = g => { let s; while (!(s = g.next()).done); return s.value; }; return { clouds: all(heavens()), hill: all(hill()), leg: leg(), moon: moon(), bank: all(bank()) }; },
-    enter() { C = null; puffs = []; stepAt = 0; idleAt = 0; },
+    enter() { C = null; headWas = null; charm = [0, 0]; puffs = []; stepAt = 0; idleAt = 0; },
     frame(k, f) {
       const t = f.t, h = f.H, A = f.W / h, pk = k.smooth(0, 1, f.pk), want = DAY[f.day.key] || DAY.isha, nxt = DAY[f.day.next] || want, near = f.day.p > .85 ? (f.day.p - .85) / .15 * .5 : 0;
       const goal = {}; for (const n in want) goal[n] = want[n].map((v, i) => k.mix(v, nxt[n][i], near));
@@ -710,23 +747,22 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
       const g = k.gl, u = P.u; let open = false, was = {};
       const send = (n, v) => { const s = was[n]; if (s && s.length === v.length && s.every((e, i) => e === v[i])) return; was[n] = v; g['uniform' + v.length + 'fv'](u[n], v); };
       const put = (tex, x, y, w, hh, cols, o = {}) => {
-        if (x > A + .1 || x + w < -.1 || y > 1.1 || y + hh < -.1) return;
-        if (!open) { k.use(P, { uP: tex }); open = true; was = { tex }; } else if (was.tex !== tex) { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, was.tex = tex); }
+        if (!o.kind && (x > A + .1 || x + w < -.1 || y > 1.1 || y + hh < -.1)) return;
+        if (!open) { k.use(P, { uP: tex, uSp: SP }); open = true; was = { tex }; } else if (was.tex !== tex) { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, was.tex = tex); }
         send('uAt', [x * h, y * h, w * h, hh * h]); send('uCut', o.cut || ONE); send('uTurnBy', [...(o.pivot || MID), o.turn || 0]); send('c0', cols[0]); send('c1', cols[1]); send('c2', cols[2] || cols[1]); send('c3', cols[3] || cols[0]); send('c4', C.red);
-        send('uHaze', o.haze || no); send('uEye', o.eye || no); send('uLook', o.look || NIL); send('uBend', [o.bend || 0]); send('uGone', [o.gone || 0]); send('uSway', [o.sway || 0]); send('uFeel', o.feel || no); send('uOnly', [o.only || 0]); send('uNod', [o.nod || 0]); send('uLeg', o.leg || [0, 0, 0]); send('uDip', o.dip || NIL); quad.draw(); };
+        send('uHaze', o.haze || no); send('uEye', o.eye || no); send('uLook', o.look || NIL); send('uBend', [o.bend || 0]); send('uGone', [o.gone || 0]); send('uSway', [o.sway || 0]); send('uFeel', o.feel || no); send('uOnly', [o.only || 0]); send('uNod', [o.nod || 0]); send('uKind', [o.kind || 0]); send('uFoot', [o.kind === 2 ? 1 : 0]); if (o.limb) send('uLimb', o.limb); (o.kind === 1 ? hide : o.kind === 2 ? limb : quad).draw(); };
       const other = (Q, v) => { open = false; k.use(Q, v); k.fill(); };
       const cell = i => [i * .25 + .001, .001, .248, .123], heap = i => [(i & 1) * .5 + .001, .501 + (i >> 1) * .25, .498, .248], bit = i => [i * .125 + .001, .126, .123, .123], hz = (c, a) => [...c, a];
       const tall = A < 1, base = 0;
-      // it pushes off, glides, and settles: the clouds go by at the pace of its feet. a foot comes down twice in a stride,
-      // and what is on its back feels it a moment later
-      const step = t * .46, ground = t - .62 * Math.sin(step * 2 + .6), fell = ((step / Math.PI + .5) % 1) * Math.PI / .46, jolt = fell > .12 ? Math.exp(-(fell - .12) * 1.5) * Math.sin((fell - .12) * 7) : 0;
-      const dip = [Math.floor(step / Math.PI + .5) & 1 ? 600 + 560 * Math.max(0, fell - .3) : 1860 - 560 * Math.max(0, fell - .3), 34 * Math.sin(Math.pow(Math.min(1, fell / 3.2), .6) * Math.PI)], sag = u => { const d = (u - dip[0]) / 230; return dip[1] * Math.exp(-d * d); };
-      const wake = Math.max(0, fell - .25), press = Math.exp(-wake * .9) * Math.sin(wake * 2.6) * Math.min(1, wake * 4), down = Math.floor(step / Math.PI + .5) & 1 ? 660 : 1740;
-      const swing = .55 * Math.sin(step * 2 - 1.3) + Math.exp(-fell * .7) * Math.sin(fell * 3.4) * .8;
+      // the clouds go by at the pace of its swimming, a little faster on each push; what hangs from it or sits on it feels
+      // every bend a moment later
+      flex(t, f.turn); const beat = phase(t), ground = 1.9 * t - .45 * Math.sin(beat + .6), tilt = (s, late) => lean(s, t - late, f.turn - late), head = ride(206, 126, 'moon'), seat = tilt(2170, .3), tug = 4.5 * (tilt(960, .55) - tilt(960, .1));
+      { const vx = headWas ? (head[0] - headWas[0]) / Math.max(f.dt, .008) : 0; const n = Math.max(1, Math.ceil(f.dt / .02)), d = f.dt / n; for (let i = 0; i < n; i++) { charm[1] += (-(charm[0] - vx * .012) * 9 - charm[1] * 1.1) * d; charm[0] += charm[1] * d; } headWas = head; }
+      const swing = k.clamp(charm[0], -1.4, 1.4) - 6 * head[2];
       // the rider breathes; before the minute turns the chest fills and the bowl glows, and then it is let go
       const now = new Date(), left = 60 - now.getSeconds() - now.getMilliseconds() / 1000, draw_ = k.smooth(3.2, .5, left) * (left < 3.4 ? 1 : 0), out = f.turn >= 0 && f.turn < 3.2 ? 1 - k.smooth(.1, 3.2, f.turn) : 0;
-      const breath_ = .14 * Math.sin(t * 1.05) + (draw_ > 0 ? draw_ : f.turn >= 0 && f.turn < 6 ? Math.cos(Math.min(1, f.turn / 2.4) * Math.PI) * .72 + .28 - .44 * k.smooth(2.4, 6, f.turn) * -1 : 0), feel = [jolt, breath_, Math.max(draw_, out * .8, .34 * Math.max(0, Math.sin(t * 1.05 - .4))), swing];
-      const nod = .022 * Math.sin(t * 1.05 - .7) + .085 * draw_ + (f.turn >= 0 && f.turn < 7 ? .085 * (1 - k.smooth(0, .5, f.turn)) + .20 * k.smooth(.05, .9, f.turn) * (1 - k.smooth(1.7, 4.4, f.turn)) - .05 * Math.sin(Math.PI * k.smooth(3.6, 7, f.turn)) : 0);
+      const breath_ = .14 * Math.sin(t * 1.05) + (draw_ > 0 ? draw_ : f.turn >= 0 && f.turn < 6 ? Math.cos(Math.min(1, f.turn / 2.4) * Math.PI) * .72 + .28 - .44 * k.smooth(2.4, 6, f.turn) * -1 : 0), feel = [tug, breath_, Math.max(draw_, out * .8, .34 * Math.max(0, Math.sin(t * 1.05 - .4))), swing];
+      const nod = -.6 * seat + .022 * Math.sin(t * 1.05 - .7) + .085 * draw_ + (f.turn >= 0 && f.turn < 7 ? .085 * (1 - k.smooth(0, .5, f.turn)) + .20 * k.smooth(.05, .9, f.turn) * (1 - k.smooth(1.7, 4.4, f.turn)) - .05 * Math.sin(Math.PI * k.smooth(3.6, 7, f.turn)) : 0);
       // a long way off, the sea begins
       const sea = (row, low, w, sp, speed, cs, cl, bob) => { const off = ground * speed, n0 = Math.floor(-off / sp) - 2, n = Math.ceil((A + w) / sp) + 3; other(flat, { cV: cs, uAt: [0, 0, f.W, Math.max(0, (low - w * .085) * h)] });
         for (let i = 0; i < n; i++) { const id = n0 + i; let j = ((id + row) % 4 + 4) % 4; if (row === 3) j |= 1; const z = w * [1, .82, 1.20, .74, 1.06, .9, 1.12][((id * 3 + row) % 7 + 7) % 7]; put(tC, id * sp + off, low - z * .13 + bob * Math.sin(t * .35 + id * 1.9) + (row === 1 || row === 2 ? shove(id * sp + off + z * .5) : 0), z, z * .5, [cs, cl], { cut: heap(j) }); } };
@@ -734,31 +770,32 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
       sea(0, .165 - .02 * pk, .74, .50, .0035, C.fs, C.fl, .003);
       sea(4, .075 - .02 * pk, .50, .36, .0060, mixc(C.fs, C.cs, .45), mixc(C.fl, C.cl, .4), .004);
       // the hill: near and huge when the clock is alone, far off when there are things to read
-      const S = tall ? .175 : k.mix(1, .290, pk), hx = tall ? A * .5 - .205 : k.mix(.03, A * .355, pk), hy = tall ? .15 : k.mix(-.028, .110, pk), heave = (.0100 * Math.sin(step * 2) - .0035 * jolt) * S;
-      const cols = [C.hide, C.moss, C.bone, C.ink], hz1 = hz(C.s2, .10 * pk), X = u => hx + u / 1000 * S, Y = u => hy + heave + (1000 - u) / 1000 * S;
-      const shove = x => { const d = (x - X(down)) / (.42 * S); const e = Math.min(Math.abs(x - X(700)), Math.abs(x - X(1750))) / (.26 * S); return -.030 * S * press * Math.exp(-d * d) - .062 * S * Math.exp(-e * e); };
+      const S = tall ? .175 : k.mix(1, .290, pk), hx = tall ? A * .5 - .205 : k.mix(.03, A * .355, pk), hy = tall ? .15 : k.mix(-.028, .110, pk)
+      const cols = [C.hide, C.moss, C.bone, C.ink], hz1 = hz(C.s2, .10 * pk), X = u => hx + u / 1000 * S, Y = u => hy + (1000 - u) / 1000 * S;
+      const hipAt = [ride(698, 800, 'h0'), ride(1750, 800, 'h1')], sunk = hipAt.map(p => (p[1] - 800) / 60);   // how deep shoulder and haunch lie in the cloud: 1 is a trough
+      const shove = x => { let s = 0; hipAt.forEach((p, i) => { const d = (x - X(p[0])) / (.26 * S); s -= (.062 + .022 * sunk[i]) * S * Math.exp(-d * d); }); return s; };   // the cloud gives where the body leans on it
       // the ring of cloud a leg stands in: some behind it, some in front
-      const collar = (u, ph, front) => { const a = Math.sin(step + ph) * .19, up = Math.max(0, Math.cos(step + ph)), x = X(u + 110) + a * .30 * S, y = k.mix(.082, .128, pk) - up * .012 * S, hit = down === (u < 1000 ? 660 : 1740) ? press : 0;
-        for (const [o, z, l, c] of front ? [[-.060, .200, -.040, 0], [.075, .165, -.044, 1], [.010, .150, -.056, 0]] : [[.070, .165, .016, 1], [-.080, .120, .012, 0]]) put(tC, x + (o * (1 + .7 * hit) - z * .5) * S, y + (l + .026 * hit - z * .5) * S, z * S, z * S * (1 + .10 * hit), [C.cs, C.cl], { cut: bit(6 + c), turn: .10 * Math.sin(u + o * 50) }); };
-      const stride = (u, ph, far, top = 792) => { const up = Math.max(0, Math.cos(step + ph)); const w = far ? .36 : .44; put(tL, X(u + 110) - w / 2 * S, Y(top + .51 * sag(u)) - .44 * S, w * S, .44 * S, far ? cols.map(c => mixc(c, C.ink, .30)) : cols, { leg: [.54 * Math.sin(step + ph), .30 * up, 1], haze: hz1 }); };
-      stride(830, 1.9, 1, 806); stride(1890, 4.6, 1, 846);
-      const bend = .0085 * Math.sin(step - .9) + .003 * Math.sin(t * .31), my = Y(126) - .003 * jolt * S, mx = X(206) + bend * BW / 1000 * S;
+      const collar = (i, front) => { const p = hipAt[i], x = X(p[0]) + .03 * S, hit = k.clamp(sunk[i], -.6, 1), y = k.mix(.082, .128, pk) - .012 * S * sunk[i];
+        for (const [o, z, l, c] of front ? [[-.060, .200, -.040, 0], [.075, .165, -.044, 1], [.010, .150, -.056, 0]] : [[.070, .165, .016, 1], [-.080, .120, .012, 0]]) put(tC, x + (o * (1 + .4 * hit) - z * .5) * S, y + (l + .012 * hit - z * .5) * S, z * S, z * S * (1 + .08 * hit), [C.cs, C.cl], { cut: bit(6 + c), turn: .10 * Math.sin(i * 7 + o * 50) }); };
+      // the legs trail and paddle: each follows its own stretch of the spine, thigh first, foot last
+      const stride = (u, v, far) => { const p = ride(u, v, 'l' + u), s = u + 230, ph = beat - s / WAVE * TAU - (far ? .9 : 0), w = far ? .18 : .22; put(tL, X(p[0]) - w / 2 * S, Y(p[1]) - .44 * S, w * S, .44 * S, far ? cols.map(c => mixc(c, C.ink, .30)) : cols, { kind: 2, limb: [-p[2] + .10 + .10 * Math.sin(ph - .5), .55 + .34 * Math.sin(ph - 1.2), .30 * Math.sin(ph - 2.1)], haze: hz1 }); };
+      stride(940, 806, 1); stride(2000, 846, 1);
       // it looks where the smoke goes, and blinks when it feels like it
       const since = f.turn, busy = since < 6 && since > 0, bl = (t * .13) % 1, lid = bl > .985 || (bl > .95 && bl < .962) ? 0 : 1, L = draw_ > .1 ? [.36, -.10] : busy ? [.30, .20] : [.24 * Math.sin(Math.floor(t * .16) * 2.7), .12 * Math.sin(Math.floor(t * .16) * 1.3)]; look = look.map((v, i) => v + (L[i] - v) * Math.min(1, f.dt * 3));
-      put(tH, hx, hy + heave - .1 * S, BW / 1000 * S, BH / 1000 * S, cols, { bend: bend || .0001, haze: hz1, feel, nod, dip, eye: [158 / BW, 1 - 304 / BH, .0245, lid ? 1 : .09], look });
-      const lag = fell > .45 ? Math.exp(-(fell - .45) * 1.1) * Math.sin((fell - .45) * 4.2) : 0;
-      put(tM, mx + (.011 * Math.sin(step - 1.6) + .006) * S - .129 * S - .0025 * jolt * S, my - .129 * S, .258 * S, .258 * S, [C.crat, C.moon], { turn: -.24 * Math.sin(step - 1.6) - .06 * lag });
-      g.enable(g.SCISSOR_TEST); g.scissor(Math.max(0, Math.floor((hx - .03 * S) * h)), Math.floor((Y(310) - .02 * S) * h), Math.ceil(.50 * S * h), Math.ceil(.50 * S * h));
-      put(tH, hx, hy + heave - .1 * S, BW / 1000 * S, BH / 1000 * S, cols, { bend: bend || .0001, haze: hz1, feel, nod, dip, only: 1, eye: [158 / BW, 1 - 304 / BH, .0245, lid ? 1 : .09], look });
+      put(tH, hx, hy - .1 * S, BW / 1000 * S, BH / 1000 * S, cols, { kind: 1, bend: 1, haze: hz1, feel, nod, eye: [158 / BW, 1 - 304 / BH, .0245, lid ? 1 : .09], look });
+      put(tM, X(head[0]) + (.006 + .010 * Math.sin(beat - 1.5)) * S - .129 * S, Y(head[1]) - .129 * S, .258 * S, .258 * S, [C.crat, C.moon], { turn: -head[2] - .16 * Math.sin(beat - 1.5) });   // the moon rolls a little in its cradle
+      g.enable(g.SCISSOR_TEST); { const x = Math.max(0, Math.floor((X(head[0]) - .30 * S) * h)); g.scissor(x, Math.max(0, Math.floor((Y(head[1]) - .27 * S) * h)), Math.ceil(.62 * S * h), Math.ceil(.50 * S * h)); }
+      put(tH, hx, hy - .1 * S, BW / 1000 * S, BH / 1000 * S, cols, { kind: 1, bend: 1, haze: hz1, feel, nod, only: 1, eye: [158 / BW, 1 - 304 / BH, .0245, lid ? 1 : .09], look });
       g.disable(g.SCISSOR_TEST);
-      const near_ = pk < .5; if (near_) { collar(588, 0, 0); collar(1640, 2.8, 0); } stride(588, 0, 0); stride(1640, 2.8, 0); if (near_) { collar(588, 0, 1); collar(1640, 2.8, 1); }
-      [[996, .098, 0, 0], [1066, .072, 2.1, 0], [1132, .092, 4, 1], [1468, .080, 5.2, 0]].forEach(([u, s, o, flip]) => { const c = since > .5 + o * .22 && since < 5.5 + o * .3 || Math.sin(t * .21 + o * 2.3) > .72 ? 1 : 0, z = s * S, hop = -.004 * jolt * S, nib = c ? 0 : .03 * Math.sin(t * 2.6 + o) * (Math.sin(t * .37 + o) > 0 ? 1 : 0); put(tC, X(u) - z / 2, Y(ridge(u) + 9 + sag(u)) - z * .175 + hop, z, z, [C.ink, SKIN, C.bone, C.ink], { cut: flip ? (([a, b, w, v]) => [a + w, b, -w, v])(bit(4 + c)) : bit(4 + c), haze: hz1, turn: flip ? -nib : nib, pivot: [flip ? .4 : .6, .24] }); });
+      const near_ = pk < .5 && !tall; if (near_) { collar(0, 0); collar(1, 0); } stride(698, 792, 0); stride(1750, 792, 0); if (near_) { collar(0, 1); collar(1, 1); }
+      [[996, .098, 0, 0], [1066, .072, 2.1, 0], [1132, .092, 4, 1], [1468, .080, 5.2, 0]].forEach(([u, s, o, flip]) => { const c = since > .5 + o * .22 && since < 5.5 + o * .3 || Math.sin(t * .21 + o * 2.3) > .72 ? 1 : 0, z = s * S, at = ride(u, ridge(u) + 9, 'w' + u), nib = c ? 0 : .03 * Math.sin(t * 2.6 + o) * (Math.sin(t * .37 + o) > 0 ? 1 : 0); put(tC, X(at[0]) - z / 2, Y(at[1]) - z * .175, z, z, [C.ink, SKIN, C.bone, C.ink], { cut: flip ? (([a, b, w, v]) => [a + w, b, -w, v])(bit(4 + c)) : bit(4 + c), haze: hz1, turn: (flip ? -nib : nib) - at[2], pivot: [.5, .175] }); });
       other(fig, { cL: C.dl, cS: C.ds, cI: C.s1, uPath: PATH, uXs: k.xs });
       /* ---------- smoke ---------- */
-      const bx = BOWL[0] - 1968, by = BOWL[1] - 540, bowl = [X(1968 + Math.cos(nod) * bx - Math.sin(nod) * by), Y(540 + Math.sin(nod) * bx + Math.cos(nod) * by)], F = f.box, slot = i => [(F[0] + k.xs[i] * F[2]) / h, F[1] / h], hd = F[2] / h;
+      const bx = BOWL[0] - 1968, by = BOWL[1] - 540, mouth = ride(1968 + Math.cos(nod) * bx - Math.sin(nod) * by, 540 + Math.sin(nod) * bx + Math.cos(nod) * by), bowl = [X(mouth[0]), Y(mouth[1])], F = f.box, slot = i => [(F[0] + k.xs[i] * F[2]) / h, F[1] / h], hd = F[2] / h;
       const from = [0, 1, 2, 3].filter(i => clockChanged(f, i, since)); if (busy) from.slice(-1).forEach(i => { const u = since - (3 - i) * .55, at = nib(i, Math.min(1, Math.max(0, (f.morph[i] - .30) / .66 * 1.12 - .04))), tip = [F[0] / h + at[0] * hd, F[1] / h + at[1] * hd]; if (u > -.3 && u < 5.8) other(breath, { cL: C.dl, cS: C.ds, uWay: [bowl[0], bowl[1], tip[0], tip[1]], uGoing: [(u - .05) * .72, (u - 4.1) * 1.1, i * 2.2] }); });
       if (since >= 0 && since < 1 && Math.abs(seen - (t - since)) > 2) { seen = t - since; from.forEach(i => { const s = slot(i); for (let q = 0; q < 4; q++) puffs.push({ t0: t + (3 - i) * .55 + (i < from[from.length - 1] ? .5 : 1.1) + q * .3, d: 3.4, a: [s[0] + ((Math.random() - .5) * .3 + (i < from[from.length - 1] ? .55 : 0)) * hd, s[1] + (Math.random() - .6) * .7 * hd], b: [s[0] - (.35 + .3 * Math.random()) * hd, s[1] + (.35 + .4 * Math.random()) * hd], s: hd * (.4 + .3 * Math.random()), c: q, lift: 0, fade: 1, wide: 1 }); }); }
-      if (fell < .5 && t - stepAt > 2) { stepAt = t; const u = Math.floor(step / Math.PI + .5) & 1 ? 660 : 1740, a = [X(u), k.mix(.13, .15, pk)]; for (const [o, z, l, w, c] of [[.045, .215, .070, 0, 0], [-.060, .125, .050, .14, 1], [.135, .085, .035, .24, 0]]) puffs.push({ t0: t + w, d: 3.6, a: [a[0] + o * .4 * S, a[1] - .15 * S], b: [a[0] + (o * 1.4 + .09) * S, a[1] - .135 * S], s: z * S, c, lift: l * S, fade: 1, low: 1 }); }
+      // cloud is thrown up where shoulder or haunch comes down into it
+      sunk.forEach((d, i) => { if (!tall && hips[i] < .1 && d >= .1 && t - stepAt > 1) { stepAt = t; const a = [X(hipAt[i][0]), k.mix(.13, .15, pk)]; for (const [o, z, l, w, c] of [[.045, .215, .060, 0, 0], [-.060, .125, .044, .14, 1], [.135, .085, .030, .24, 0]]) puffs.push({ t0: t + w, d: 3.6, a: [a[0] + o * .4 * S, a[1] - .15 * S], b: [a[0] + (o * 1.4 + .13) * S, a[1] - .135 * S], s: z * S, c, lift: l * S, fade: 1, low: 1 }); } hips[i] = d; });
       if (t > idleAt && !busy) { idleAt = t + 3.5 + Math.random() * 5; for (let q = Math.floor(Math.random() * 3); q >= 0; q--) puffs.push({ t0: t + q * .9, d: 6.5 + q, a: bowl, b: [bowl[0] + (.06 + .06 * q) * S, bowl[1] + (.26 + .10 * q) * S], s: (.10 + .05 * Math.random()) * S, c: Math.floor(Math.random() * 4), lift: 0, wide: 1, fade: 1 }); }
       if (f.tap[3] && f.tap[2] !== tapSeen && t - f.tap[2] < .3) { tapSeen = f.tap[2]; const p = [f.tap[0] / h, f.tap[1] / h]; for (let q = 0; q < 6; q++) { const a = q / 6 * TAU; puffs.push({ t0: t + q * .04, d: 3.2, a: p, b: [p[0] + Math.cos(a) * .10, p[1] + .10 + Math.sin(a) * .07], s: .13, c: q % 4, lift: 0, fade: 1 }); } }
       if (Math.abs(pk - lastPk) > .002) puffs = puffs.filter(p => p.s > .9 * hd);  lastPk = pk;     // the scene is being re-framed: what was in the air belongs to the old frame
