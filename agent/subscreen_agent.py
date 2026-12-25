@@ -8,7 +8,6 @@ serves it as JSON to the Subscreen app on the phone, over Tailscale:
     GET  /health            "ok"
     GET  /state             everything the phone shows, one JSON document
     GET  /prayer?days=N     the next N days of prayer times (the phone caches them)
-    GET  /scene/NAME        a video or picture for a media scene, from SCENE_DIR (the phone keeps a copy)
     GET  /plan/             the iPhone's calendar and tasks app (plan/), over HTTPS from `tailscale serve`
     GET  /plan/data         its data: taskvim's tasks, dashboard and events, and the Yedion classes
     GET  /plan/watch?v=V    the same, once taskvim's file is no longer version V (held up to 25 s)
@@ -69,9 +68,6 @@ TASKVIM_FILE = HOME / ".local/share/taskvim/data.json"
 APPLIED_FILE = HOME / ".cache/subscreen/plan-applied.json"   # recent edit ids from the iPhone, so a retry is not applied twice
 DOJO_DB = HOME / ".local/share/dojo/dojo.db"
 CLAUDE_DIR = HOME / ".cache/subscreen/claude"
-SCENE_DIR = HOME / ".config/subscreen/scenes"   # lumiere.mp4 etc.: kept out of the repo
-SCENE_TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-               ".png": "image/png", ".webp": "image/webp"}
 YEDION_FILE = HOME / ".local/share/taskvim/yedion.ics"   # taskvim's cached class feed
 PLAN_DIR = Path(__file__).resolve().parent.parent / "plan"   # the iPhone's calendar and tasks app
 PLAN_TYPES = {".html": "text/html; charset=utf-8", ".png": "image/png", ".js": "text/javascript; charset=utf-8",
@@ -1221,8 +1217,6 @@ class Handler(BaseHTTPRequestHandler):
                 days = int(parse_qs(url.query).get("days", ["40"])[0])
                 data = prayer_days(days)
                 return self._json(data if data else {"error": "no prayer module on this machine"}, 200 if data else 404)
-            if url.path.startswith("/scene/"):
-                return self.send_scene(url.path[len("/scene/"):])
             if url.path == "/plan/data":
                 return self._json(plan_data())
             if url.path == "/plan/watch":
@@ -1240,14 +1234,6 @@ class Handler(BaseHTTPRequestHandler):
             log("GET", url.path, "failed:", repr(exc))
             return self._json({"error": str(exc)}, 500)
         self._json({"error": "not found"}, 404)
-
-    def send_scene(self, name):
-        if not name.isascii() or not name.replace("-", "").isalnum():
-            return self._json({"error": "bad name"}, 400)
-        path = next((SCENE_DIR / (name + ext) for ext in SCENE_TYPES if (SCENE_DIR / (name + ext)).is_file()), None)
-        if not path:
-            return self._json({"error": f"no {name} in {SCENE_DIR}"}, 404)
-        self.send_file(path, SCENE_TYPES[path.suffix.lower()])
 
     def send_file(self, path, ctype):
         st = path.stat()
