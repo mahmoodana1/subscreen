@@ -114,16 +114,18 @@ const kit = {
     return true;
   },
   fill() { gl.bindVertexArray(quadVAO); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); },
+  fillIn(x, y, w, h) { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(x), Math.max(0, Math.floor(y)), Math.ceil(w), Math.ceil(h)); kit.fill(); gl.disable(gl.SCISSOR_TEST); },   // only a box of the screen
   blend(m) { if (!m) { gl.disable(gl.BLEND); return; } gl.enable(gl.BLEND); if (m === 'add') gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); },
   // geometry whose buffers may be rewritten each frame: attrs is [[name, size], ...], interleaved
   mesh(attrs, data, dynamic) {
-    const vao = gl.createVertexArray(), b = gl.createBuffer(), stride = attrs.reduce((s, a) => s + a[1], 0) * 4; let off = 0;
-    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); if (data) gl.bufferData(gl.ARRAY_BUFFER, data, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
-    attrs.forEach(([, n], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, off); off += n * 4; });
-    gl.bindVertexArray(null);
-    const M = { vao, b, n: data ? data.length * 4 / stride : 0, names: attrs.map(a => a[0]),
-      set(d, count) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); M.n = count ?? d.length * 4 / stride; },
-      draw(mode, from = 0, count = M.n) { gl.bindVertexArray(vao); gl.drawArrays(mode ?? gl.TRIANGLES, from, count); gl.bindVertexArray(null); } };
+    const stride = attrs.reduce((s, a) => s + a[1], 0) * 4;
+    const make = d => { const vao = gl.createVertexArray(), b = gl.createBuffer(); let off = 0; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); if (d) gl.bufferData(gl.ARRAY_BUFFER, d, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+      attrs.forEach(([, n], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, off); off += n * 4; }); gl.bindVertexArray(null); return { vao, b }; };
+    // a rewritten mesh goes round a ring of buffers: writing to one the last draw is still reading stalls, and now and then loses the draw
+    const ring = [make(data)]; let at = 0;
+    const M = { n: data ? data.length * 4 / stride : 0, names: attrs.map(a => a[0]),
+      set(d, count) { at = (at + 1) % 64; const r = ring[at] || (ring[at] = make(null)); gl.bindBuffer(gl.ARRAY_BUFFER, r.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); M.n = count ?? d.length * 4 / stride; },
+      draw(mode, from = 0, count = M.n) { gl.bindVertexArray(ring[at].vao); gl.drawArrays(mode ?? gl.TRIANGLES, from, count); gl.bindVertexArray(null); } };
     return M;
   },
 };
