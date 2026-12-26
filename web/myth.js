@@ -115,6 +115,10 @@ const kit = {
   },
   fill() { gl.bindVertexArray(quadVAO); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); },
   fillIn(x, y, w, h) { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(x), Math.max(0, Math.floor(y)), Math.ceil(w), Math.ceil(h)); kit.fill(); gl.disable(gl.SCISSOR_TEST); },   // only a box of the screen
+  // a kept picture, put back as it is
+  show(T, P = kit.shower ||= program(QUAD, 'out vec4 o;uniform sampler2D uP;void main(){o=vec4(texelFetch(uP,ivec2(gl_FragCoord.xy),0).rgb,1.);}')) { kit.use(P, { uP: T.t }); kit.fill(); },
+  // the last thing over a scene: it only shows behind another page or an alert, and the rest of the time there is nothing to draw
+  veil(P, vals) { if (kit.f.dim > .02 || kit.f.calm[2] > 0) { kit.use(P, vals); kit.fill(); } },
   blend(m) { if (!m) { gl.disable(gl.BLEND); return; } gl.enable(gl.BLEND); if (m === 'add') gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); },
   // geometry whose buffers may be rewritten each frame: attrs is [[name, size], ...], interleaved
   mesh(attrs, data, dynamic) {
@@ -214,6 +218,8 @@ function prepare(theme, s) {
 /* ---------- running a theme ---------- */
 const THEMES = window.Myth.themes = window.Myth.themes || {};
 let cur = null, ready = false, dead = false, giveUp = null, token = 0, scale = 1.5, slow = 0, dropped = 0, raised = -1e9, patience = 90000, lastDraw = 0, T = 0, T0 = 0, wait = 0, cap = 1.5, least = .75;   // a theme that is light to draw may ask for a sharper picture (th.sharp)
+// these run all day on a phone that has no fan: a slow scene is as good at 30 even frames, and only the turn of the minute and a touch get 60
+const lively = () => T - clock.turnAt < 6 || T - tap[2] < 2.5, pace = dim => dim > .97 ? 200 : lively() ? 1000 / 60 : 1000 / 30;
 const tap = [0, 0, -99, 0];
 let calm = [0, 0, 0, 0];
 let pan = null, pk = 0;   // the side panel, eased: it grows with its rows and fades with the idle layout
@@ -244,15 +250,15 @@ return {
   tap(x, y) { const s = canvas.height / innerHeight; tap[0] = x * s; tap[1] = canvas.height - y * s; tap[2] = T; tap[3] = 1; cur?.tap?.(kit, tap); },
   holds(x, y) { return !!cur?.holds?.(x / innerHeight, 1 - y / innerHeight); },   // something here that likes to be touched
   get on() { return ready; },
+  pace,   // how long until the next frame is due, in ms
   // o: { dim, time 'HHMM', next 'HHMM', box: DOMRect of the clock, alpha, panel: DOMRect|null, day }
   frame(dt, o) {
     T += dt; if (!cur) return;
     const now = performance.now();
-    if (now - lastDraw < 12) return;                    // a 120 Hz screen gets every other frame
-    if (o.dim > .97 && now - lastDraw < 30) return;     // behind another page, half of that again
+    const due = pace(o.dim); if (now - lastDraw < due - 5) return;
     const gap = now - lastDraw; lastDraw = now;
     if (o.dim < .5 && gap < 200) {
-      slow += (Math.min(gap, 50) - slow) * .03;
+      slow += (Math.min(gap * 16.7 / due, 50) - slow) * .03;   // as if at 60 a second
       if (slow > 24 && scale > least && T - T0 > 3) { scale -= .25; slow = 14; if (now - raised < 30000) patience *= 2; dropped = now; resize(); }
       else if (scale < cap && slow < 18.5 && now - dropped > patience) { scale += .25; slow = 14; raised = dropped = now; resize(); }   // cooled down: try the sharper picture again, less often each time it fails
     }   // a hot phone: fewer pixels rather than dropped frames
@@ -295,7 +301,8 @@ in vec2 v;out vec4 o;uniform sampler2D uP;uniform vec4 uAt,uCut,uHaze,uEye;unifo
 void main(){
   vec2 q=v;float beat=floor(uT*5.);
   float ember=0.;
-  if(uBend!=0.){vec2 u=vec2(q.x*2400.,(1.-q.y)*1100.);                                                      /* in the drawing's own units, y down */
+  if(uBend!=0.){vec2 u=vec2(q.x*2400.,(1.-q.y)*1100.);if((u.x<1700.||u.x>2160.||u.y>620.)&&textureLod(uP,vec2(q.x,1.-q.y),6.).a<.002){o=vec4(0.);return;}   /* a coarse look first: most of the sheet is bare, and nothing bends that far */
+                                                         /* in the drawing's own units, y down */
     float in_=smoothstep(1800.,1880.,u.x)*smoothstep(2090.,2060.,u.x)*smoothstep(566.,540.,u.y)*smoothstep(370.,384.,u.y);
     float nd=uNod*smoothstep(552.,512.,u.y)*smoothstep(1774.,1790.,u.x)*smoothstep(2110.,2090.,u.x)*smoothstep(340.,360.,u.y);vec2 u0=u,pv=u-vec2(1968.,540.);u=vec2(1968.,540.)+vec2(cos(nd)*pv.x+sin(nd)*pv.y,cos(nd)*pv.y-sin(nd)*pv.x);if(nd!=0.&&u0.x<1868.&&u.y>518.)u=u0.y<516.?vec2(1760.,400.):u0;   /* head, hand and pipe go together, from the hips */
     u.y+=in_*(556.-u.y)*(.13*uFeel.y);u.x+=in_*(556.-u.y)*(-.05*uFeel.y+.012*uFeel.x);                          /* the chest fills, the shoulders go back; the seat stays where it is */
@@ -313,7 +320,7 @@ void main(){
   if(uEye.w>0.){vec2 e=(q-uEye.xy)*uAt.zw/uAt.w/uEye.z;float d=length((e-uLook)*vec2(1.,1./max(uEye.w,.08)));if(uEye.w>.5)c=mix(c,c2,smoothstep(.40,.30,d));else{float l=length(e*vec2(.95,1.));c=mix(c,c2,smoothstep(1.02,.94,l));c=mix(c,c3,smoothstep(.13,.07,abs(e.y+.22-.28*e.x*e.x))*smoothstep(1.,.9,abs(e.x)));}}
   float a=t.a;if(uFoot>0.){float x=(q.x-.43)/.33,e=.985-.13*x*x*x*x-(1.-q.y)+.006*(noise(q*22.)-.5);a*=smoothstep(-.004,.004,e);c=mix(c,c3,smoothstep(.030,.022,e));c=mix(c,c3,smoothstep(.022,.012,min(abs(x+.42),abs(x-.12)))*step(e,.095));}      /* a round foot with three toes */
   if(uGone>0.)a*=smoothstep(uGone*1.25-.12,uGone*1.25+.02,noise(q*9.+uAt.xy*.01)*.7+noise(q*31.)*.3);
-  c=mix(c,vec3(1.,.55,.16),step(.45,ember+.3*(noise(px*90.+uT*2.)-.5))*step(.01,ember));
+  if(ember>=.01)c=mix(c,vec3(1.,.55,.16),step(.45,ember+.3*(noise(px*90.+uT*2.)-.5)));
   o=vec4(mix(c,uHaze.rgb,uHaze.a)*a,a);}`;
   const SKY = `
 out vec4 o;uniform vec3 s0,s1,s2,sF;uniform float uGo,uStar;
@@ -339,7 +346,7 @@ float along(vec2 q){int j=q.x<.5*(uXs.x+uXs.y)?0:q.x<.5*(uXs.y+uXs.z)?1:q.x<.5*(
 float tooth(vec2 q){return (noise(q*5.)-.5)*.014+(noise(q*24.)-.5)*.008+(noise(q*95.)-.5)*.006*smoothstep(.35,.7,noise(q*6.+8.));}
 void main(){
   vec2 p=gl_FragCoord.xy,q=(p-uBox.xy)/uBox.z;if(abs(q.x)>uSpan.x*.5||abs(q.y)>.95)discard;
-  float m=abs(q.x)<.16?1.:turning(q.x),al=0.;vec3 c=cL;
+  float m=abs(q.x)<.16?1.:turning(q.x),al=0.;vec3 c=cL;if(m>=1.&&texture(uB,vec2(q.x,-q.y)/uSpan+.5).r>.036){o=vec4(0.);return;}                /* a figure at rest: the sky round it needs no work */
   for(int k=0;k<2;k++){
     if(k==0&&m>=1.)continue;
     /* the smoke climbs through the figure: above the front the old one still stands, below it the new one is being drawn, thin first */
@@ -717,13 +724,13 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
   const SKIN = [.95, .70, .56], ONE = [0, 0, 1, 1], MID = [.5, .5], NIL = [0, 0];
   // which figures are on the move: the page tells us only how far along each is
   const moved = [0, 0, 0, 0]; let movedAt = -1; const clockChanged = (f, i, since) => { if (since < movedAt || since < .1) moved.fill(0); movedAt = since; if (f.morph[i] < 1) moved[i] = 1; return moved[i]; };
-  let P, sky, fig, breath, veil, flat, quad, hide, limb, charm = [0, 0], headWas = null, hips = [0, 0], tC, tH, tL, tM, tB, C = null, puffs = [], idleAt = 6, stepAt = 0, lastPk = 0, seen = -99, tapSeen = -99, walk = 0, look = [0, 0];
+  let P, sky, kept, keptAt = -9, far, farAt = -9, farPk = 0, fig, breath, veil, flat, quad, hide, limb, charm = [0, 0], headWas = null, hips = [0, 0], tC, tH, tL, tM, tB, C = null, puffs = [], idleAt = 6, stepAt = 0, lastPk = 0, seen = -99, tapSeen = -99, walk = 0, look = [0, 0];
   return {
     font: '400 $px "Macondo"', gap: -.06, colonGap: .30, morphTime: 5.6, stagger: .55, glyph,
     digits(k, d, s) { write(s, k.xs); },
     colon(x, cx, cy, h) { x.fillStyle = '#fff'; for (const [dy, r, a] of [[-.15, .066, .4], [.17, .074, -.3]]) { x.beginPath(); x.ellipse(cx + dy * 8, cy + dy * h, r * h * 1.12, r * h * .92, a, 0, TAU); x.fill(); } },
     async init(k) {
-      const g = k.gl; P = k.program(VS, FS, ['a', 'b']); sky = k.quad(SKY); fig = k.quad('\n#define WRITE\n' + FIG) || k.quad(FIG); breath = k.quad(BREATH); veil = k.quad(VEIL); flat = k.quad(FLAT); if (!P || !sky || !fig || !breath || !veil || !flat) throw new Error('nimbus');
+      const g = k.gl; P = k.program(VS, FS, ['a', 'b']); sky = k.quad(SKY); kept = k.target(1); far = k.target(1); fig = k.quad('\n#define WRITE\n' + FIG) || k.quad(FIG); breath = k.quad(BREATH); veil = k.quad(VEIL); flat = k.quad(FLAT); if (!P || !sky || !fig || !breath || !veil || !flat) throw new Error('nimbus');
       quad = k.mesh([['a', 2]], new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]));
       { const memo = new Map(); hide = k.mesh([['a', 2], ['b', 3]], grid(84, 34, (u, w) => { const key = u + ' ' + w; if (!memo.has(key)) { const x = u * BW, y = (1 - w) * BH, s = bone(x, y), c = onBone(s); memo.set(key, [u, w, s / LONG, x - c[0], y - c[1]]); } return memo.get(key); })); limb = k.mesh([['a', 2]], grid(1, 18, (u, w) => [u, w])); }
       const load = c => { const t = k.tex(0, 0, { mip: true }); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.generateMipmap(g.TEXTURE_2D); return t; };
@@ -738,7 +745,8 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
       const t = f.t, h = f.H, A = f.W / h, pk = k.smooth(0, 1, f.pk), want = DAY[f.day.key] || DAY.isha, nxt = DAY[f.day.next] || want, near = f.day.p > .85 ? (f.day.p - .85) / .15 * .5 : 0;
       const goal = {}; for (const n in want) goal[n] = want[n].map((v, i) => k.mix(v, nxt[n][i], near));
       if (!C) C = goal; else for (const n in goal) C[n] = C[n].map((v, i) => v + (goal[n][i] - v) * Math.min(1, f.dt * .5));
-      k.into(null); k.blend(null); k.use(sky, { s0: C.s0, s1: C.s1, s2: C.s2, sF: C.sF, uGo: t * .012, uStar: C.st[0] }); k.fill();
+      k.blend(null); if (t - keptAt > .25 || kept.w !== f.W || kept.h !== f.H) { keptAt = t; k.into(kept); k.use(sky, { s0: C.s0, s1: C.s1, s2: C.s2, sF: C.sF, uGo: t * .012, uStar: C.st[0] }); k.fill(); }   // it drifts less than a dot a second
+      if (f.dim >= .995) { k.into(null); k.show(kept); }
       if (f.dim < .995) {
       k.blend('over');
       const no = [0, 0, 0, 0];
@@ -751,7 +759,7 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
         if (!open) { k.use(P, { uP: tex, uSp: SP }); open = true; was = { tex }; } else if (was.tex !== tex) { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, was.tex = tex); }
         send('uAt', [x * h, y * h, w * h, hh * h]); send('uCut', o.cut || ONE); send('uTurnBy', [...(o.pivot || MID), o.turn || 0]); send('c0', cols[0]); send('c1', cols[1]); send('c2', cols[2] || cols[1]); send('c3', cols[3] || cols[0]); send('c4', C.red);
         send('uHaze', o.haze || no); send('uEye', o.eye || no); send('uLook', o.look || NIL); send('uBend', [o.bend || 0]); send('uGone', [o.gone || 0]); send('uSway', [o.sway || 0]); send('uFeel', o.feel || no); send('uOnly', [o.only || 0]); send('uNod', [o.nod || 0]); send('uKind', [o.kind || 0]); send('uFoot', [o.kind === 2 ? 1 : 0]); if (o.limb) send('uLimb', o.limb); (o.kind === 1 ? hide : o.kind === 2 ? limb : quad).draw(); };
-      const other = (Q, v) => { open = false; k.use(Q, v); k.fill(); };
+      const other = (Q, v) => { open = false; k.use(Q, v); if (Q === flat) { const [x, y, w, z] = v.uAt; k.fillIn(Math.max(0, x), y, w + 1, z + 1); } else k.fill(); };
       const cell = i => [i * .25 + .001, .001, .248, .123], heap = i => [(i & 1) * .5 + .001, .501 + (i >> 1) * .25, .498, .248], bit = i => [i * .125 + .001, .126, .123, .123], hz = (c, a) => [...c, a];
       const tall = A < 1, base = 0;
       // the clouds go by at the pace of its swimming, a little faster on each push; what hangs from it or sits on it feels
@@ -767,8 +775,10 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
       const sea = (row, low, w, sp, speed, cs, cl, bob) => { const off = ground * speed, n0 = Math.floor(-off / sp) - 2, n = Math.ceil((A + w) / sp) + 3; other(flat, { cV: cs, uAt: [0, 0, f.W, Math.max(0, (low - w * .085) * h)] });
         for (let i = 0; i < n; i++) { const id = n0 + i; let j = ((id + row) % 4 + 4) % 4; if (row === 3) j |= 1; const z = w * [1, .82, 1.20, .74, 1.06, .9, 1.12][((id * 3 + row) % 7 + 7) % 7]; put(tC, id * sp + off, low - z * .13 + bob * Math.sin(t * .35 + id * 1.9) + (row === 1 || row === 2 ? shove(id * sp + off + z * .5) : 0), z, z * .5, [cs, cl], { cut: heap(j) }); } };
       const mixc = (a, b, q) => a.map((v, i) => k.mix(v, b[i], q));
+      if (t - farAt > .06 || far.w !== f.W || far.h !== f.H || Math.abs(pk - farPk) > 1e-4) { farAt = t; farPk = pk; k.into(far); k.blend(null); k.show(kept); k.blend('over');   // the far clouds crawl: every other frame is plenty
       sea(0, .165 - .02 * pk, .74, .50, .0035, C.fs, C.fl, .003);
-      sea(4, .075 - .02 * pk, .50, .36, .0060, mixc(C.fs, C.cs, .45), mixc(C.fl, C.cl, .4), .004);
+      sea(4, .075 - .02 * pk, .50, .36, .0060, mixc(C.fs, C.cs, .45), mixc(C.fl, C.cl, .4), .004); }
+      k.into(null); k.blend(null); k.show(far); k.blend('over'); open = false;
       // the hill: near and huge when the clock is alone, far off when there are things to read
       const S = tall ? .175 : k.mix(1, .290, pk), hx = tall ? A * .5 - .205 : k.mix(.03, A * .355, pk), hy = tall ? .15 : k.mix(-.028, .110, pk)
       const cols = [C.hide, C.moss, C.bone, C.ink], hz1 = hz(C.s2, .10 * pk), X = u => hx + u / 1000 * S, Y = u => hy + (1000 - u) / 1000 * S;
@@ -808,7 +818,7 @@ out vec4 o;uniform vec3 cV;uniform vec4 uAt;void main(){vec2 p=gl_FragCoord.xy;i
       if (q > .002 && !tall) { const l = (f.panel[0] - f.panel[2]) / h - .13 + (1 - q) * (A - (f.panel[0] - f.panel[2]) / h + .4); other(flat, { cV: C.bank, uAt: [(l + .60) * h, 0, f.W, h] });
         put(tB, l - .10 + .004 * Math.sin(t * .2), -.02, .78, 1.04, [C.bank, C.bk2], { sway: .010 }); }
       }
-      k.blend('over'); k.use(veil, { cV: [.018, .016, .062], cW: C.bank }); k.fill(); k.blend(null);
+      k.blend('over'); k.veil(veil, { cV: [.018, .016, .062], cW: C.bank }); k.blend(null);
     },
   };
 })();

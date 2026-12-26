@@ -2315,7 +2315,7 @@ document.addEventListener('pointerdown', e => {
 const fauna = (() => {
   const c = $('#fauna');
   let x = c.getContext('2d');   // let: the cat draws on its own layer
-  let D = 1, W = 0, H = 0, now = 0, alphaNow = 1, eyeCol = '#94e2d5';
+  let shown = true, settled = false, drawn = -9, D = 1, W = 0, H = 0, now = 0, alphaNow = 1, eyeCol = '#94e2d5';
   const cl = $('#catLayer'), cx = cl.getContext('2d');   // the cat sits above the app, so the side panel's scrim never dims it
   const resize = () => { D = Math.min(devicePixelRatio || 1, 2); W = c.width = cl.width = Math.round(innerWidth * D); H = c.height = cl.height = Math.round(innerHeight * D); };
   resize(); addEventListener('resize', resize);
@@ -2432,6 +2432,7 @@ const fauna = (() => {
     fade = Math.min(1, (t - catSince) / .6) * +getComputedStyle($('.glance')).opacity;
     w = Math.min((pr.height - 2) / hang, pr.width * .62);
     ly = pr.top; left = pr.right - w - 2;
+    settled = fade > .99;
     if (fade < .01) { cat.box = null; return; }
     x.globalAlpha = alphaNow * fade;
     const k = w / CW;
@@ -2469,9 +2470,12 @@ const fauna = (() => {
 
   return {
     frame(t, page, alpha) {
-      now = t; alphaNow = alpha; eyeCol = css('--accent') || '#94e2d5';
+      // two sheets the size of the screen are only laid over it while the cat is there
+      const here = page === 'home' && alpha >= .02 && $('#perch').offsetWidth > 0; if (here !== shown) { shown = here; c.style.display = cl.style.display = here ? '' : 'none'; if (!here) { x.clearRect(0, 0, W, H); cx.clearRect(0, 0, W, H); } }
+      if (!here) { cat.box = null; return; }
+      if (t - drawn < .06 && t >= drawn && t > cat.meow && settled && Math.abs(alpha - alphaNow) < .002) return;   // asleep: breathing needs no more than this
+      now = drawn = t; alphaNow = alpha; eyeCol = css('--accent') || '#94e2d5';
       x.clearRect(0, 0, W, H); cx.clearRect(0, 0, W, H);
-      if (page !== 'home' || alpha < .02) { cat.box = null; return; }
       x.globalAlpha = alpha;
       lyingCat(t);
       x.globalAlpha = 1;
@@ -3173,6 +3177,8 @@ function mythFrame(dt) {
 let t = 0, last = performance.now(), dim = 0;
 function frame(now) {
   if (resting) { last = now; return setTimeout(() => requestAnimationFrame(frame), 1000); }
+  // a mythic scene says when it wants its next frame, and until then nothing here runs at all: that is what keeps the phone cool
+  const scene_ = myth && 'myth' in root.dataset && PAGES[pageIndex] !== 'buddy', wait = scene_ ? myth.pace(PAGES[pageIndex] === 'home' ? dim : 0) : 0;
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   t += dt * (reduce ? .05 : 1);
   dim += ((PAGES[pageIndex] === 'home' ? 0 : 1) - dim) * Math.min(1, dt * 3);
@@ -3182,7 +3188,7 @@ function frame(now) {
   if (PAGES[pageIndex] === 'claude') drawCrab(t);
   if (PAGES[pageIndex] === 'buddy') buddy.frame(t, dt); else buddy.away();
   fauna.frame(t, PAGES[pageIndex], 1 - dim);
-  requestAnimationFrame(frame);
+  if (wait) setTimeout(() => requestAnimationFrame(frame), Math.max(0, wait - 6 - (performance.now() - now))); else requestAnimationFrame(frame);
 }
 
 /* ================= boot ================= */

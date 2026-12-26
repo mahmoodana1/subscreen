@@ -72,6 +72,11 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        // The page never draws more than 60 frames a second; a 120 Hz screen
+        // would only make the phone warm.
+        WindowManager.LayoutParams rate = getWindow().getAttributes();
+        rate.preferredRefreshRate = 60f;
+        getWindow().setAttributes(rate);
         if (Build.VERSION.SDK_INT >= 28) {
             getWindow().getAttributes().layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
